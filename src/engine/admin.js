@@ -51,6 +51,6 @@ export function runAdminCommand(text, store) {
       return `Status ${phone} diubah jadi ${arg}.`;
     }
     default:
-      return 'Perintah: #leads, #bot <no>, #ambil <no>, #status <no> <baru|tertarik|nego|closing|batal>';
+      return 'Perintah: #blast, #blast stop, #blast status, #leads, #bot <no>, #ambil <no>, #status <no> <baru|tertarik|nego|closing|batal>';
   }
 }

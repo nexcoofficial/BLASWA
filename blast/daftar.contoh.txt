@@ -1,0 +1,7 @@
+# Daftar nomor untuk blast. Salin file ini jadi daftar.txt lalu isi.
+# Satu nomor per baris. Boleh ditambah nama setelah koma.
+# Format 08xx, +62 8xx, atau 628xx semuanya boleh.
+# HANYA kirim ke orang yang sudah kenal / pernah beli / setuju dihubungi,
+# supaya tidak banyak yang memblokir nomormu.
+081234567890,Budi
+6285711112222,Sari

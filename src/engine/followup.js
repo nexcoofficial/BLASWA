@@ -19,7 +19,9 @@ function fill(text, lead) {
 }
 
 // Mengembalikan { index, text, template, insideWindow } atau null kalau belum waktunya.
-export function dueFollowUp(lead, now = Date.now(), steps = business.followUps) {
+// opts.ignoreServiceWindow: jalur WA biasa (scan QR) tidak punya aturan 24 jam,
+// jadi follow up selalu dikirim sebagai teks biasa.
+export function dueFollowUp(lead, now = Date.now(), steps = business.followUps, opts = {}) {
   if (!ACTIVE_STAGES.has(lead.stage)) return null;
   if (lead.lastInboundAt == null) return null;
   const index = lead.followUpCount || 0;
@@ -27,7 +29,7 @@ export function dueFollowUp(lead, now = Date.now(), steps = business.followUps) 
   if (!step) return null;
   const since = now - lead.lastInboundAt;
   if (since < step.delayHours * HOUR) return null;
-  const insideWindow = since < SERVICE_WINDOW_MS;
+  const insideWindow = opts.ignoreServiceWindow || since < SERVICE_WINDOW_MS;
   // Di luar 24 jam tanpa template, WhatsApp akan menolak pesan: lewati
   if (!insideWindow && !step.template) return null;
   return {
