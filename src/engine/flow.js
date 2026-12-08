@@ -153,6 +153,20 @@ export function handleMessage(lead, text, now = Date.now()) {
     return finish(out, now);
   }
 
+  // "nama saya Fira" di tengah obrolan: perbarui nama tanpa mengganggu alur
+  const NAME_CHANGE = /^\s*(nama\s*(saya|aku|ku|gue|gw)|namaku|panggil\s*(saja|aja)?\s*(saya|aku)?)\s+\S/i;
+  if (lead.stage !== STAGE.ASK_NAME && lead.stage !== STAGE.NEW && NAME_CHANGE.test(text)) {
+    const name = extractName(text.replace(/^\s*panggil\s*(saja|aja)?\s*(saya|aku)?\s*/i, ''));
+    if (name) {
+      lead.name = name;
+      out.replies.push(`Siap, salam kenal Kak ${name} 🙌`);
+      if (lead.stage === STAGE.OFFER || lead.stage === STAGE.NEGO) {
+        out.replies.push('Silakan balas angka paket yang Kakak pilih ya.');
+      }
+      return finish(out, now);
+    }
+  }
+
   const confused = () => {
     lead.confused += 1;
     if (lead.confused >= MAX_CONFUSED) {

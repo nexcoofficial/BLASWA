@@ -103,3 +103,18 @@ test('ambil nama', () => {
   assert.equal(extractName('aku dewi'), 'Dewi');
   assert.equal(extractName('Nama saya ahmad fauzi rahman'), 'Ahmad Fauzi');
 });
+
+test('nama bisa diganti di tengah obrolan ("nama saya fira")', async () => {
+  const { handleMessage, newLead } = await import('../src/engine/flow.js');
+  let lead = newLead('62811', 0);
+  handleMessage(lead, 'halo kak', 0);
+  handleMessage(lead, 'warna merah', 1);
+  assert.equal(lead.name, 'Warna Merah');
+  handleMessage(lead, 'buat sendiri 1 pcs', 2);
+  assert.equal(lead.stage, 'offer');
+  const r = handleMessage(lead, 'Nama saya fira', 3);
+  assert.equal(lead.name, 'Fira');
+  assert.equal(lead.stage, 'offer');
+  assert.match(r.replies[0], /Kak Fira/);
+  assert.equal(lead.confused, 0);
+});
