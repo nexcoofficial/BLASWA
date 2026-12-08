@@ -7,7 +7,7 @@ import { handleMessage, newLead } from './engine/flow.js';
 import { dueFollowUp, markFollowUpSent } from './engine/followup.js';
 import { isAdminCommand, runAdminCommand } from './engine/admin.js';
 
-export function createBot({ store, sender, adminNumbers = [], log = console }) {
+export function createBot({ store, sender, adminNumbers = [], ignoreServiceWindow = false, log = console }) {
   const admins = new Set(adminNumbers.map((n) => String(n).replace(/\D/g, '')).filter(Boolean));
 
   async function notifyAdmins(text) {
@@ -39,7 +39,7 @@ export function createBot({ store, sender, adminNumbers = [], log = console }) {
   async function runFollowUps(now = Date.now()) {
     const sent = [];
     for (const lead of store.all()) {
-      const due = dueFollowUp(lead, now);
+      const due = dueFollowUp(lead, now, undefined, { ignoreServiceWindow });
       if (!due) continue;
       try {
         if (due.template) await sender.sendTemplate(lead.phone, due.template, 'id');

@@ -4,12 +4,20 @@
   "description": "Bot balas WhatsApp: salam, kualifikasi, penawaran, nego, closing, follow up otomatis, handoff ke admin",
   "type": "module",
   "main": "src/server.js",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20.12"
+  },
   "scripts": {
     "start": "node src/server.js",
+    "wa": "node src/wa.js",
     "simulasi": "node src/cli/simulate.js",
     "test": "node --test"
   },
   "license": "UNLICENSED",
-  "private": true
+  "private": true,
+  "dependencies": {
+    "baileys": "^7.1.1",
+    "pino": "^9.6.0",
+    "qrcode-terminal": "^0.12.0"
+  }
 }

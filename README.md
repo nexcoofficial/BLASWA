@@ -4,7 +4,7 @@ Versi pertama bot penjualan WhatsApp. Bot membalas chat pelanggan, menggali
 kebutuhan, menawarkan paket, melayani nego, mengambil data pengiriman sampai
 closing, mengirim follow up otomatis, dan mengoper ke admin manusia kapan saja.
 
-Tanpa dependensi tambahan: cukup Node.js 20 ke atas.
+Butuh Node.js 20.12 ke atas. Jalur resmi tanpa dependensi; jalur gratis (scan QR) memakai library Baileys (`npm install`).
 
 ## Alur percakapan
 
@@ -82,6 +82,41 @@ up, `/admin #leads` mengirim perintah admin, `/lead` melihat data lead.
 Jalur WhatsApp ada di `src/channels/whatsappCloud.js`. Alur bot tidak
 bergantung padanya, jadi jalur lain bisa ditambah tanpa mengubah alur.
 
+## Jalur gratis: WA biasa (scan QR) di laptop sendiri
+
+Tanpa biaya hosting dan tanpa biaya per pesan. Bot berjalan di laptop/PC dan
+tersambung ke WhatsApp seperti WhatsApp Web.
+
+> ⚠️ Jalur ini TIDAK RESMI. WhatsApp bisa membatasi atau memblokir nomor,
+> terutama kalau kirim ke banyak nomor. Pakai **nomor cadangan**, jangan nomor utama.
+> Kalau hasilnya bagus, pindah ke jalur resmi (bagian Cloud API di bawah).
+
+1. Pasang Node.js versi 20 atau lebih baru (nodejs.org, pilih LTS).
+2. Unduh repo ini, buka terminal di foldernya, jalankan `npm install`.
+3. Salin `.env.example` jadi `.env`. Untuk jalur gratis cukup isi `ADMIN_NUMBERS`
+   (nomor HP utamamu, format 628...). Kolom `WA_...` biarkan kosong.
+4. Jalankan `npm run wa`. Muncul QR di layar: di HP nomor cadangan buka
+   WhatsApp > Perangkat tertaut > Tautkan perangkat, lalu scan.
+5. Sesudah muncul "Tersambung", coba chat nomor cadangan dari HP lain. Bot membalas.
+
+Laptop harus tetap nyala dan online. Kalau ditutup, bot berhenti; jalankan
+`npm run wa` lagi (tidak perlu scan ulang).
+
+### Blast pelan
+
+1. Salin `blast/daftar.contoh.txt` jadi `blast/daftar.txt`, isi nomor tujuan.
+2. Salin `blast/pesan.contoh.txt` jadi `blast/pesan.txt`, tulis pesannya.
+   `{nama}` diganti nama dari daftar, `{Halo|Hai}` dipilih acak supaya pesan tidak kembar.
+3. Dari nomor admin (atau chat "pesan ke diri sendiri" di HP nomor cadangan) kirim `#blast`.
+   `#blast status` melihat progres, `#blast stop` menghentikan.
+
+Pengaman bawaan (bisa diubah di `.env`): maksimal 50 pesan per hari
+(`BLAST_PER_HARI`), jeda acak 45-120 detik (`BLAST_JEDA_MIN`, `BLAST_JEDA_MAX`),
+hanya jam 08.00-20.00, nomor tanpa WhatsApp dilewati, dan nomor yang pernah
+balas STOP atau sudah pernah chat tidak dikirimi. Yang membalas blast langsung
+dilayani bot sampai closing. Nomor baru sebaiknya mulai 20-30 per hari dulu,
+dan kirim hanya ke orang yang kenal tokomu.
+
 ## Yang masih TEBAKAN (wajib disesuaikan)
 
 Semua ada di `src/config/business.js` kecuali disebut lain:
@@ -102,7 +137,10 @@ src/engine/flow.js         alur penjualan dan status lead
 src/engine/followup.js     jadwal follow up
 src/engine/admin.js        perintah admin
 src/bot.js                 menyatukan alur, penyimpanan, pengirim
-src/channels/whatsappCloud.js  kirim pesan + baca webhook WhatsApp
+src/channels/whatsappCloud.js  jalur resmi: kirim pesan + baca webhook
+src/channels/baileys.js        jalur gratis: WA biasa lewat scan QR
+src/engine/blast.js            aturan blast pelan (kuota, jeda, jam)
+src/wa.js                      jalankan bot jalur gratis + blast (npm run wa)
 src/store/jsonStore.js     penyimpanan lead (file JSON)
 src/server.js              server webhook + endpoint admin
 src/cli/simulate.js        simulator di terminal

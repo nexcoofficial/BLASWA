@@ -1,3 +1,5 @@
 node_modules/
 data/
 .env
+blast/daftar.txt
+blast/pesan.txt
