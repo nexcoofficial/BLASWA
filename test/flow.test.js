@@ -118,3 +118,53 @@ test('nama bisa diganti di tengah obrolan ("nama saya fira")', async () => {
   assert.match(r.replies[0], /Kak Fira/);
   assert.equal(lead.confused, 0);
 });
+
+function toPayment() {
+  const lead = newLead('62822', 0);
+  for (const t of ['halo', 'Rina', 'sendiri 2 pcs', '2', 'Rina, Jl. Mawar 10 Kec. Sukajadi Bandung 0812333']) handleMessage(lead, t);
+  assert.equal(lead.stage, STAGE.WAIT_PAYMENT);
+  return lead;
+}
+
+test('pembayaran: hanya transfer yang ditawarkan, COD dibujuk 2x lalu diterima', () => {
+  const lead = toPayment();
+  const summary = lead.history.filter((h) => h.from === 'bot').at(-1).text;
+  assert.match(summary, /Transfer BCA/);
+  assert.doesNotMatch(summary, /COD/);
+
+  let r = handleMessage(lead, 'bisa cod aja kak?');
+  assert.equal(lead.stage, STAGE.WAIT_PAYMENT);
+  assert.match(r.replies[0], /ragu transfer/);
+  r = handleMessage(lead, 'cod aja deh');
+  assert.match(r.replies[0], /bonus/);
+  assert.equal(lead.stage, STAGE.WAIT_PAYMENT);
+  r = handleMessage(lead, 'tetap cod ya');
+  assert.equal(lead.stage, STAGE.DONE);
+  assert.equal(lead.payment, 'cod');
+  assert.match(r.notifyAdmin[0], /PESANAN COD/);
+});
+
+test('pembayaran: setelah dibujuk mau transfer, lalu kirim bukti', () => {
+  const lead = toPayment();
+  handleMessage(lead, 'cod bisa?');
+  let r = handleMessage(lead, 'ok deh transfer');
+  assert.match(r.replies[0], /bukti transfer/);
+  assert.equal(lead.stage, STAGE.WAIT_PAYMENT);
+  r = handleMessage(lead, 'bukti');
+  assert.equal(lead.stage, STAGE.DONE);
+  assert.equal(lead.payment, 'transfer');
+  assert.match(r.notifyAdmin[0], /KONFIRMASI TRANSFER/);
+});
+
+test('pesan acak di tahap bayar tidak dianggap lunas', () => {
+  const lead = toPayment();
+  handleMessage(lead, 'hmm');
+  assert.equal(lead.stage, STAGE.WAIT_PAYMENT);
+});
+
+test('tanya ongkir dijawab tanpa oper ke admin, alur lanjut', () => {
+  const lead = toPayment();
+  const r = handleMessage(lead, 'ongkirnya berapa kak?');
+  assert.equal(lead.stage, STAGE.WAIT_PAYMENT);
+  assert.match(r.replies[0], /Ongkir/);
+});

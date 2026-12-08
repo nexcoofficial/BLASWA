@@ -20,8 +20,31 @@ export const business = {
   // Berapa kali bot boleh nego sendiri sebelum oper ke admin
   maxNegoRounds: 2,
 
-  // TEBAKAN: cara bayar yang ditawarkan saat closing
-  paymentInfo: 'Transfer BCA 1234567890 a.n. Toko Contoh, atau COD (bayar di tempat).',
+  // Pembayaran: bot hanya menawarkan TRANSFER. Kalau pembeli minta COD, bot
+  // membujuk dengan sopan (maksimal codPersuasionRounds kali) memakai alasan
+  // yang JUJUR di bawah. Hanya tulis keuntungan yang benar-benar Anda berikan:
+  // janji palsu bikin komplain dan nomor dilaporkan.
+  payment: {
+    // TEBAKAN: rekening
+    transferInfo: 'Transfer BCA 1234567890 a.n. Toko Contoh',
+    // TEBAKAN: keuntungan transfer, ditampilkan saat pembeli ragu / minta COD
+    transferPerks: [
+      'Pesanan langsung diproses dan dikirim hari ini (transfer sebelum jam 15.00)',
+      'Nomor resi kami kirim ke sini, paket bisa Kakak lacak sendiri',
+      'Rekening atas nama toko, bukti transfer kami konfirmasi di chat ini',
+    ],
+    // TEBAKAN: bonus kecil khusus transfer, ditawarkan di bujukan kedua. Kosongkan ('') kalau tidak ada.
+    transferBonus: 'bonus 1 sachet sampel',
+    // Berapa kali bot membujuk ke transfer sebelum menyerah
+    codPersuasionRounds: 2,
+    // true: setelah dibujuk tetap mau COD, bot terima COD. false: oper ke admin.
+    codAllowed: true,
+    // TEBAKAN: catatan saat COD diterima
+    codNote: 'Biaya COD dari ekspedisi ditanggung pembeli dan dibayar ke kurir saat paket sampai.',
+  },
+
+  // TEBAKAN: jawaban saat pembeli tanya ongkir
+  shippingInfo: 'Ongkir dihitung sesuai alamat. Admin kami kirim total (harga + ongkir) di chat ini sebelum Kakak transfer ya.',
 
   // Follow up otomatis untuk lead yang berhenti membalas.
   // delayHours dihitung dari pesan terakhir pelanggan.
@@ -35,7 +58,7 @@ export const business = {
   ],
 
   // Pengingat untuk lead yang sudah kirim alamat tapi belum konfirmasi bayar
-  paymentReminder: 'Kak {name}, pesanan {package} Kakak sudah kami siapkan. Tinggal konfirmasi transfer atau COD ya 🙏',
+  paymentReminder: 'Kak {name}, pesanan {package} Kakak sudah kami siapkan. Tinggal transfer dan kirim buktinya di sini ya 🙏',
 
   // Kata yang membuat bot langsung oper ke admin manusia
   handoffKeywords: ['admin', 'cs', 'manusia', 'orang asli', 'komplain', 'telepon', 'telpon'],
