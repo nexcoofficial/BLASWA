@@ -1,0 +1,105 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { handleMessage, newLead, extractName, STATUS, STAGE } from '../src/engine/flow.js';
+import { detectIntents } from '../src/engine/intents.js';
+
+function chat(lines, lead = newLead('628111')) {
+  let last;
+  for (const l of lines) last = handleMessage(lead, l);
+  return { lead, last };
+}
+
+test('alur lengkap: salam, kualifikasi, penawaran, closing', () => {
+  const lead = newLead('628111');
+  let r = handleMessage(lead, 'halo kak');
+  assert.equal(lead.stage, STAGE.ASK_NAME);
+  assert.equal(lead.status, STATUS.BARU);
+  assert.match(r.replies[0], /nama/i);
+
+  r = handleMessage(lead, 'nama saya budi santoso');
+  assert.equal(lead.name, 'Budi Santoso');
+  assert.equal(lead.stage, STAGE.ASK_NEED);
+
+  r = handleMessage(lead, 'pakai sendiri, 2 pcs');
+  assert.equal(lead.status, STATUS.TERTARIK);
+  assert.equal(lead.stage, STAGE.OFFER);
+  assert.equal(lead.recommendedPackage, '2');
+  assert.match(r.replies[0], /Paket Reguler/);
+
+  r = handleMessage(lead, '2');
+  assert.equal(lead.status, STATUS.CLOSING);
+  assert.equal(lead.stage, STAGE.ASK_ADDRESS);
+
+  r = handleMessage(lead, 'Budi, Jl. Melati 5 Kec. Coblong Bandung, 08123456789');
+  assert.equal(lead.stage, STAGE.WAIT_PAYMENT);
+  assert.equal(r.notifyAdmin.length, 1);
+  assert.match(r.notifyAdmin[0], /PESANAN BARU/);
+
+  r = handleMessage(lead, 'sudah transfer kak');
+  assert.equal(lead.stage, STAGE.DONE);
+  assert.match(r.notifyAdmin[0], /KONFIRMASI/);
+});
+
+test('tanya harga di pesan pertama langsung dapat penawaran', () => {
+  const { lead, last } = chat(['permisi kak, harganya berapa?']);
+  assert.equal(lead.stage, STAGE.OFFER);
+  assert.equal(lead.status, STATUS.TERTARIK);
+  assert.match(last.replies.join('\n'), /Paket Hemat/);
+});
+
+test('reseller direkomendasikan paket reseller', () => {
+  const { lead } = chat(['halo', 'Siti', 'mau buat dijual lagi']);
+  assert.equal(lead.recommendedPackage, '3');
+});
+
+test('nego: diskon bertahap lalu handoff ke admin', () => {
+  const { lead } = chat(['halo', 'Andi', 'sendiri', 'kok mahal ya']);
+  assert.equal(lead.status, STATUS.NEGO);
+  assert.equal(lead.discountPercent, 5);
+
+  handleMessage(lead, 'masih kurang kak');
+  assert.equal(lead.discountPercent, 10);
+
+  const r = handleMessage(lead, 'kurang lagi dong');
+  assert.equal(lead.stage, STAGE.HANDOFF);
+  assert.match(r.notifyAdmin[0], /HANDOFF/);
+});
+
+test('nego lalu setuju masuk closing dengan harga diskon', () => {
+  const { lead, last } = chat(['halo', 'Andi', 'sendiri', 'bisa diskon?', 'oke deal']);
+  assert.equal(lead.status, STATUS.CLOSING);
+  assert.match(last.replies[0], /Rp170.000 \(sudah diskon 5%\)/);
+});
+
+test('minta admin kapan saja: bot diam setelahnya', () => {
+  const { lead, last } = chat(['halo', 'mau bicara sama admin']);
+  assert.equal(lead.stage, STAGE.HANDOFF);
+  assert.equal(last.notifyAdmin.length, 1);
+  const r = handleMessage(lead, 'halo?');
+  assert.equal(r.replies.length, 0);
+});
+
+test('dua kali tidak paham: oper ke admin', () => {
+  const { lead } = chat(['harga', 'asdf qwer', 'zzzz']);
+  assert.equal(lead.stage, STAGE.HANDOFF);
+});
+
+test('menolak jadi batal, stop jadi opt out', () => {
+  let { lead } = chat(['halo', 'Rina', 'sendiri', 'ga jadi deh']);
+  assert.equal(lead.status, STATUS.BATAL);
+  assert.equal(lead.stage, STAGE.LOST);
+  ({ lead } = chat(['halo', 'stop']));
+  assert.equal(lead.stage, STAGE.OPTOUT);
+});
+
+test('deteksi maksud: "ga jadi" bukan beli, "harga" bukan "ga"', () => {
+  assert.ok(!detectIntents('ga jadi').intents.has('buy'));
+  assert.ok(!detectIntents('harga').intents.has('no'));
+  assert.equal(detectIntents('paket 3').packageId, '3');
+  assert.equal(detectIntents('mau 2 lusin').quantity, 24);
+});
+
+test('ambil nama', () => {
+  assert.equal(extractName('aku dewi'), 'Dewi');
+  assert.equal(extractName('Nama saya ahmad fauzi rahman'), 'Ahmad Fauzi');
+});
