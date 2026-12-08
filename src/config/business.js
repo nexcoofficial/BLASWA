@@ -87,6 +87,9 @@ export const business = {
   // Pengingat untuk lead yang sudah kirim alamat tapi belum konfirmasi bayar
   paymentReminder: 'Kak {name}, pesanan {package} Kakak sudah kami siapkan. Tinggal transfer dan kirim buktinya di sini ya 🙏',
 
+  // Pengaman blast (jalur gratis): jumlah per hari, jeda acak antar pesan (detik), jam kirim
+  blast: { perDay: 50, minDelaySec: 45, maxDelaySec: 120, startHour: 8, endHour: 20 },
+
   // Kata yang membuat bot langsung oper ke admin manusia
   handoffKeywords: ['admin', 'cs', 'manusia', 'orang asli', 'komplain', 'telepon', 'telpon'],
 };

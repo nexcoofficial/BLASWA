@@ -99,6 +99,15 @@ tersambung ke WhatsApp seperti WhatsApp Web.
    WhatsApp > Perangkat tertaut > Tautkan perangkat, lalu scan.
 5. Sesudah muncul "Tersambung", coba chat nomor cadangan dari HP lain. Bot membalas.
 
+Setelah `npm run wa`, browser otomatis membuka **halaman pengaturan** di
+`http://localhost:3000` (hanya bisa dibuka dari laptop itu). Di sana:
+- **Beranda**: status WhatsApp, QR untuk ditautkan, ringkasan lead dan blast.
+- **Toko & Paket**, **Bayar & Ongkir**, **Follow up**: ubah nama toko, paket,
+  harga, rekening, bujukan COD, ongkir per wilayah. Langsung berlaku tanpa restart
+  (tersimpan di `data/settings.json`).
+- **Blast**: isi daftar nomor dan pesan, mulai/hentikan, lihat progres.
+- **Lead**: daftar pembeli, isi chat, ambil alih atau kembalikan ke bot.
+
 Laptop harus tetap nyala dan online. Kalau ditutup, bot berhenti; jalankan
 `npm run wa` lagi (tidak perlu scan ulang).
 
@@ -142,6 +151,8 @@ src/channels/whatsappCloud.js  jalur resmi: kirim pesan + baca webhook
 src/channels/baileys.js        jalur gratis: WA biasa lewat scan QR
 src/engine/blast.js            aturan blast pelan (kuota, jeda, jam)
 src/wa.js                      jalankan bot jalur gratis + blast (npm run wa)
+src/dashboard/                 halaman pengaturan di browser (localhost:3000)
+src/config/settings.js         simpan/validasi pengaturan dari halaman
 src/store/jsonStore.js     penyimpanan lead (file JSON)
 src/server.js              server webhook + endpoint admin
 src/cli/simulate.js        simulator di terminal

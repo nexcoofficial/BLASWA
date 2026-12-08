@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BLASWA · Pengaturan Bot</title>
+<style>
+  :root {
+    --bg: #f5f6f4; --card: #fff; --ink: #1c1f1d; --muted: #6a716c; --line: #e3e6e2;
+    --brand: #128c4a; --brand-soft: #e6f4ec; --warn: #b4540a; --warn-soft: #fdf1e6; --bad: #b42318; --bad-soft: #fdecea;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  .bar { max-width: 1000px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .logo { font-weight: 700; font-size: 17px; }
+  .logo span { color: var(--brand); }
+  nav { display: flex; gap: 4px; flex-wrap: wrap; }
+  nav button { border: 0; background: none; padding: 8px 12px; border-radius: 8px; font: inherit; color: var(--muted); cursor: pointer; }
+  nav button.on { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+  .pill { margin-left: auto; font-size: 13px; padding: 4px 10px; border-radius: 99px; background: var(--bad-soft); color: var(--bad); white-space: nowrap; }
+  .pill.ok { background: var(--brand-soft); color: var(--brand); }
+  main { max-width: 1000px; margin: 0 auto; padding: 20px; }
+  section { display: none; } section.on { display: block; }
+  h2 { font-size: 20px; margin: 4px 0 14px; }
+  h3 { font-size: 16px; margin: 0 0 10px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .stats { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+  .stat { background: var(--bg); border-radius: 10px; padding: 12px; }
+  .stat b { display: block; font-size: 24px; }
+  .stat small { color: var(--muted); }
+  label { display: block; font-weight: 600; font-size: 14px; margin: 12px 0 4px; }
+  label small { font-weight: 400; color: var(--muted); }
+  input, textarea, select { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); }
+  textarea { min-height: 90px; resize: vertical; }
+  input:focus, textarea:focus { outline: 2px solid var(--brand); outline-offset: -1px; border-color: transparent; }
+  .row { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 8px; }
+  .row > * { flex: 1; }
+  .row .narrow { flex: 0 0 130px; }
+  .row .x { flex: 0 0 auto; }
+  button.btn { border: 0; border-radius: 8px; padding: 9px 16px; font: inherit; font-weight: 600; cursor: pointer; background: var(--brand); color: #fff; }
+  button.btn.ghost { background: var(--bg); color: var(--ink); border: 1px solid var(--line); }
+  button.btn.bad { background: var(--bad); }
+  button.btn:disabled { opacity: .5; cursor: default; }
+  button.x { border: 0; background: none; color: var(--muted); font-size: 20px; cursor: pointer; padding: 4px 8px; }
+  .actions { display: flex; gap: 8px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
+  .msg { font-size: 14px; }
+  .msg.ok { color: var(--brand); } .msg.bad { color: var(--bad); }
+  .note { background: var(--warn-soft); color: var(--warn); border-radius: 10px; padding: 10px 14px; font-size: 14px; margin-bottom: 16px; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .check { display: flex; gap: 8px; align-items: center; font-weight: 400; }
+  .check input { width: auto; }
+  .qr { text-align: center; }
+  .qr img { width: 260px; height: 260px; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 10px; }
+  .code { font-size: 32px; font-weight: 700; letter-spacing: 4px; text-align: center; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 12px; background: var(--bg); }
+  .tag.closing { background: var(--brand-soft); color: var(--brand); }
+  .tag.nego { background: var(--warn-soft); color: var(--warn); }
+  .tag.batal { background: var(--bad-soft); color: var(--bad); }
+  .chat { max-height: 420px; overflow: auto; background: var(--bg); border-radius: 10px; padding: 10px; }
+  .bubble { max-width: 80%; padding: 6px 10px; border-radius: 10px; margin: 4px 0; white-space: pre-wrap; font-size: 14px; }
+  .bubble.customer { background: #fff; }
+  .bubble.bot { background: #dcf5e4; margin-left: auto; }
+  .bubble small { display: block; color: var(--muted); font-size: 11px; }
+  .progress { height: 10px; background: var(--bg); border-radius: 99px; overflow: hidden; margin: 8px 0; }
+  .progress div { height: 100%; background: var(--brand); }
+  dialog { border: 0; border-radius: var(--radius); padding: 0; width: min(640px, 94vw); }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  dialog .card { margin: 0; border: 0; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="logo">BLAS<span>WA</span></div>
+    <nav id="nav">
+      <button data-tab="home" class="on">Beranda</button>
+      <button data-tab="toko">Toko &amp; Paket</button>
+      <button data-tab="bayar">Bayar &amp; Ongkir</button>
+      <button data-tab="followup">Follow up</button>
+      <button data-tab="blast">Blast</button>
+      <button data-tab="leads">Lead</button>
+    </nav>
+    <span id="waPill" class="pill">Memuat…</span>
+  </div>
+</header>
+
+<main>
+  <!-- BERANDA -->
+  <section id="home" class="on">
+    <div class="grid">
+      <div class="card" id="waCard">
+        <h3>WhatsApp</h3>
+        <div id="waBody" class="muted">Memuat…</div>
+      </div>
+      <div class="card">
+        <h3>Lead</h3>
+        <div class="stats" id="leadStats"></div>
+        <p class="muted" id="handoffInfo"></p>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Blast</h3>
+      <div id="homeBlast" class="muted">Memuat…</div>
+    </div>
+  </section>
+
+  <!-- TOKO -->
+  <section id="toko">
+    <h2>Toko &amp; Paket</h2>
+    <div class="card">
+      <div class="grid">
+        <div><label>Nama toko</label><input id="storeName"></div>
+        <div><label>Nama asisten bot</label><input id="botName"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Paket</h3>
+      <p class="muted">Pembeli memilih dengan membalas angka urutan paket (1, 2, 3…).</p>
+      <div id="packages"></div>
+      <button class="btn ghost" id="addPkg">+ Tambah paket</button>
+    </div>
+    <div class="card">
+      <h3>Nego</h3>
+      <div class="grid">
+        <div><label>Diskon maksimal (%) <small>batas bawah harga saat pembeli menawar</small></label><input id="maxDiscountPercent" type="number" min="0" max="90"></div>
+        <div><label>Berapa kali bot boleh nego <small>lebih dari ini dioper ke admin</small></label><input id="maxNegoRounds" type="number" min="1" max="5"></div>
+      </div>
+    </div>
+    <div class="actions"><button class="btn save">Simpan pengaturan</button><span class="msg"></span></div>
+  </section>
+
+  <!-- BAYAR -->
+  <section id="bayar">
+    <h2>Pembayaran &amp; Ongkir</h2>
+    <div class="note">Bot hanya menawarkan transfer. Kalau pembeli minta COD, bot membujuk memakai keuntungan di bawah. Tulis hanya yang benar-benar Anda berikan: janji palsu bikin komplain dan nomor dilaporkan.</div>
+    <div class="card">
+      <h3>Transfer</h3>
+      <label>Info rekening</label><input id="transferInfo" placeholder="Transfer BCA 1234567890 a.n. Nama Toko">
+      <label>Keuntungan kalau transfer <small>satu per baris</small></label><textarea id="transferPerks"></textarea>
+      <label>Bonus khusus transfer <small>ditawarkan di bujukan kedua, kosongkan kalau tidak ada</small></label><input id="transferBonus">
+    </div>
+    <div class="card">
+      <h3>COD</h3>
+      <label class="check"><input type="checkbox" id="codAllowed"> Kalau pembeli tetap minta COD setelah dibujuk, terima COD (kalau tidak dicentang: dioper ke admin)</label>
+      <label>Jumlah bujukan sebelum menyerah</label>
+      <select id="codPersuasionRounds"><option value="0">0 (langsung terima/oper)</option><option value="1">1 kali</option><option value="2">2 kali</option></select>
+      <label>Catatan saat COD diterima</label><input id="codNote">
+    </div>
+    <div class="card">
+      <h3>Ongkir per wilayah</h3>
+      <p class="muted">Bot mencari nama kota/provinsi di alamat pembeli. Zona pertama yang cocok dipakai. Kalau tidak ada yang cocok, bot menanyakan kota/provinsinya.</p>
+      <div id="zones"></div>
+      <button class="btn ghost" id="addZone">+ Tambah zona</button>
+    </div>
+    <div class="actions"><button class="btn save">Simpan pengaturan</button><span class="msg"></span></div>
+  </section>
+
+  <!-- FOLLOW UP -->
+  <section id="followup">
+    <h2>Follow up otomatis</h2>
+    <div class="card">
+      <p class="muted">Dikirim ke pembeli yang berhenti membalas. Jeda dihitung dari pesan terakhir pembeli. <code>{name}</code> = nama pembeli, <code>{package}</code> = nama paket.</p>
+      <div id="followUps"></div>
+      <button class="btn ghost" id="addFu">+ Tambah follow up</button>
+      <label>Pengingat untuk yang sudah kirim alamat tapi belum bayar</label><textarea id="paymentReminder"></textarea>
+    </div>
+    <div class="actions"><button class="btn save">Simpan pengaturan</button><span class="msg"></span></div>
+  </section>
+
+  <!-- BLAST -->
+  <section id="blast">
+    <h2>Blast</h2>
+    <div class="note">Jalur gratis ini tidak resmi: nomor bisa diblokir WhatsApp. Pakai nomor cadangan, kirim ke orang yang kenal toko Anda, dan mulai pelan (20–30 per hari untuk nomor baru).</div>
+    <div class="card">
+      <div id="blastState" class="muted">Memuat…</div>
+      <div class="actions">
+        <button class="btn" id="blastStart">▶ Mulai / lanjutkan blast</button>
+        <button class="btn bad" id="blastStop">■ Hentikan</button>
+        <span class="msg" id="blastMsg"></span>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h3>Daftar nomor</h3>
+        <p class="muted">Satu per baris. Boleh tambah nama setelah koma: <code>081234567890,Budi</code></p>
+        <textarea id="blastList" style="min-height:240px" placeholder="081234567890,Budi&#10;6285711112222,Sari"></textarea>
+        <p class="muted" id="blastCount"></p>
+      </div>
+      <div class="card">
+        <h3>Isi pesan</h3>
+        <p class="muted"><code>{nama}</code> diganti nama dari daftar. <code>{Halo|Hai|Permisi}</code> dipilih acak supaya pesan tidak kembar.</p>
+        <textarea id="blastMessage" style="min-height:160px"></textarea>
+        <label>Contoh hasil</label>
+        <div class="bubble bot" id="blastPreview" style="max-width:100%"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Pengaman</h3>
+      <div class="grid">
+        <div><label>Maksimal per hari</label><input id="perDay" type="number" min="1"></div>
+        <div><label>Jeda minimal (detik)</label><input id="minDelaySec" type="number" min="5"></div>
+        <div><label>Jeda maksimal (detik)</label><input id="maxDelaySec" type="number" min="5"></div>
+        <div><label>Kirim mulai jam</label><input id="startHour" type="number" min="0" max="23"></div>
+        <div><label>Sampai jam</label><input id="endHour" type="number" min="1" max="24"></div>
+      </div>
+    </div>
+    <div class="actions"><button class="btn" id="blastSave">Simpan daftar, pesan &amp; pengaman</button><span class="msg" id="blastSaveMsg"></span></div>
+  </section>
+
+  <!-- LEAD -->
+  <section id="leads">
+    <h2>Lead</h2>
+    <div class="card">
+      <div class="row" style="margin-bottom:12px">
+        <select id="leadFilter" class="narrow"><option value="">Semua status</option><option>baru</option><option>tertarik</option><option>nego</option><option>closing</option><option>batal</option></select>
+        <input id="leadSearch" placeholder="Cari nomor atau nama…">
+      </div>
+      <div style="overflow-x:auto"><table><thead><tr><th>Nomor</th><th>Nama</th><th>Status</th><th>Pesan terakhir</th><th></th></tr></thead><tbody id="leadRows"></tbody></table></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="leadDialog"><div class="card">
+  <div class="row"><h3 id="ldTitle" style="margin:0"></h3><button class="x" onclick="leadDialog.close()">×</button></div>
+  <p class="muted" id="ldInfo"></p>
+  <div class="chat" id="ldChat"></div>
+  <div class="actions">
+    <button class="btn ghost" id="ldTake">Ambil alih (bot diam)</button>
+    <button class="btn ghost" id="ldBack">Kembalikan ke bot</button>
+    <span class="msg" id="ldMsg"></span>
+  </div>
+</div></dialog>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const rupiah = (n) => 'Rp' + Number(n || 0).toLocaleString('id-ID');
+const fmtTime = (t) => t ? new Date(t).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' }) : '-';
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Gagal');
+  return data;
+}
+function flash(el, text, ok = true) { el.textContent = text; el.className = 'msg ' + (ok ? 'ok' : 'bad'); if (ok) setTimeout(() => { if (el.textContent === text) el.textContent = ''; }, 4000); }
+
+// ---------- Tab ----------
+$('nav').addEventListener('click', (e) => {
+  const tab = e.target.dataset.tab; if (!tab) return;
+  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+  document.querySelectorAll('main section').forEach((s) => s.classList.toggle('on', s.id === tab));
+  if (tab === 'leads') loadLeads();
+  if (tab === 'blast') loadBlast();
+  location.hash = tab;
+});
+if (location.hash) document.querySelector(`nav button[data-tab="${location.hash.slice(1)}"]`)?.click();
+
+// ---------- Beranda ----------
+async function refreshState() {
+  try {
+    const s = await api('/api/state');
+    const w = s.wa;
+    $('waPill').textContent = w.connected ? `● Tersambung ${w.number || ''}` : '● Belum tersambung';
+    $('waPill').className = 'pill' + (w.connected ? ' ok' : '');
+    if (w.connected) {
+      $('waBody').innerHTML = `<p>Bot aktif di nomor <b>${esc(w.number)}</b> dan siap membalas.</p>
+        <p class="muted">Ketik perintah admin (#leads, #blast) di chat "Pesan ke diri sendiri" di HP nomor ini.</p>
+        <button class="btn ghost" id="logoutBtn">Putuskan / ganti nomor</button>`;
+      $('logoutBtn').onclick = async () => { if (confirm('Putuskan WhatsApp dari bot? Anda perlu scan QR lagi.')) { await api('/api/wa/logout', {}); refreshState(); } };
+    } else if (w.pairingCode) {
+      $('waBody').innerHTML = `<p>Di HP nomor bot: WhatsApp &gt; Perangkat tertaut &gt; Tautkan perangkat &gt; <b>Tautkan dengan nomor telepon saja</b>, lalu masukkan kode:</p><div class="code">${esc(w.pairingCode)}</div>`;
+    } else if (w.qr) {
+      $('waBody').innerHTML = `<div class="qr"><img src="${w.qr}" alt="QR WhatsApp"></div>
+        <p>Di HP nomor <b>cadangan</b>: WhatsApp &gt; titik tiga &gt; <b>Perangkat tertaut</b> &gt; <b>Tautkan perangkat</b>, lalu arahkan kamera ke QR ini. QR berganti tiap beberapa detik, halaman ini ikut memperbarui.</p>`;
+    } else {
+      $('waBody').innerHTML = `<p class="muted">Menyambung ke WhatsApp…${w.lastError ? `<br><small>${esc(w.lastError)}</small>` : ''}</p>`;
+    }
+    $('leadStats').innerHTML = [['Total', s.total], ...Object.entries(s.counts)]
+      .map(([k, v]) => `<div class="stat"><b>${v}</b><small>${esc(k)}</small></div>`).join('');
+    $('handoffInfo').textContent = s.handoff ? `${s.handoff} lead sedang menunggu admin (bot diam). Lihat menu Lead.` : '';
+    renderBlastState(s.blast, $('homeBlast'));
+  } catch (e) {
+    $('waPill').textContent = '● Bot tidak jalan'; $('waPill').className = 'pill';
+    $('waBody').innerHTML = '<p>Halaman tidak bisa menghubungi bot. Pastikan jendela hitam <code>npm run wa</code> masih terbuka.</p>';
+  }
+}
+function renderBlastState(b, el) {
+  const pct = b.total ? Math.round(((b.sent + b.invalid) / b.total) * 100) : 0;
+  el.innerHTML = `<p><b>${b.running ? '🟢 Sedang jalan' : '⚪ Berhenti'}</b> · ${b.sent} dari ${b.total} nomor terkirim${b.invalid ? `, ${b.invalid} bukan nomor WA` : ''} · hari ini ${b.today}/${b.cfg.perDay}</p>
+    <div class="progress"><div style="width:${pct}%"></div></div>
+    <p class="muted">Kirim jam ${b.cfg.startHour}.00–${b.cfg.endHour}.00, jeda ${b.cfg.minDelaySec}–${b.cfg.maxDelaySec} detik. Di luar jam atau kuota habis, blast menunggu sendiri.</p>`;
+}
+refreshState();
+setInterval(refreshState, 4000);
+
+// ---------- Pengaturan ----------
+let settings = null;
+function pkgRow(p = {}) {
+  const d = document.createElement('div'); d.className = 'row';
+  d.innerHTML = `<input class="p-name" placeholder="Nama paket" value="${esc(p.name)}">
+    <input class="p-price narrow" type="number" min="1" placeholder="Harga" value="${esc(p.price)}">
+    <input class="p-desc" placeholder="Keterangan (mis. 2 pcs, paling laris)" value="${esc(p.desc)}">
+    <button class="x" title="Hapus">×</button>`;
+  d.querySelector('.x').onclick = () => d.remove();
+  return d;
+}
+function zoneRow(z = {}) {
+  const d = document.createElement('div'); d.className = 'card'; d.style.background = 'var(--bg)';
+  d.innerHTML = `<div class="row"><input class="z-name" placeholder="Nama zona (mis. Pulau Jawa)" value="${esc(z.name)}">
+    <input class="z-fee narrow" type="number" min="0" placeholder="Ongkir" value="${esc(z.fee)}"><button class="x" title="Hapus">×</button></div>
+    <label>Kata kunci kota/provinsi <small>pisahkan dengan koma</small></label><textarea class="z-kw">${esc((z.keywords || []).join(', '))}</textarea>`;
+  d.querySelector('.x').onclick = () => d.remove();
+  return d;
+}
+function fuRow(f = {}) {
+  const d = document.createElement('div'); d.className = 'row';
+  d.innerHTML = `<input class="f-h narrow" type="number" min="1" placeholder="Jam" value="${esc(f.delayHours)}" title="Jeda (jam)">
+    <textarea class="f-t" style="min-height:60px" placeholder="Isi pesan">${esc(f.text)}</textarea><button class="x" title="Hapus">×</button>`;
+  d.querySelector('.x').onclick = () => d.remove();
+  return d;
+}
+$('addPkg').onclick = () => $('packages').append(pkgRow());
+$('addZone').onclick = () => $('zones').append(zoneRow());
+$('addFu').onclick = () => $('followUps').append(fuRow());
+
+function fillSettings(s) {
+  settings = s;
+  for (const k of ['storeName', 'botName', 'maxDiscountPercent', 'maxNegoRounds', 'paymentReminder']) $(k).value = s[k] ?? '';
+  $('packages').replaceChildren(...s.packages.map(pkgRow));
+  $('transferInfo').value = s.payment.transferInfo || '';
+  $('transferPerks').value = (s.payment.transferPerks || []).join('\n');
+  $('transferBonus').value = s.payment.transferBonus || '';
+  $('codAllowed').checked = !!s.payment.codAllowed;
+  $('codPersuasionRounds').value = String(s.payment.codPersuasionRounds ?? 2);
+  $('codNote').value = s.payment.codNote || '';
+  $('zones').replaceChildren(...s.shippingZones.map(zoneRow));
+  $('followUps').replaceChildren(...s.followUps.map(fuRow));
+  for (const k of ['perDay', 'minDelaySec', 'maxDelaySec', 'startHour', 'endHour']) $(k).value = s.blast[k];
+}
+function collectSettings() {
+  return {
+    storeName: $('storeName').value, botName: $('botName').value,
+    maxDiscountPercent: $('maxDiscountPercent').value, maxNegoRounds: $('maxNegoRounds').value,
+    packages: [...$('packages').children].map((r) => ({ name: r.querySelector('.p-name').value, price: r.querySelector('.p-price').value, desc: r.querySelector('.p-desc').value })),
+    payment: {
+      transferInfo: $('transferInfo').value,
+      transferPerks: $('transferPerks').value.split('\n'),
+      transferBonus: $('transferBonus').value,
+      codAllowed: $('codAllowed').checked,
+      codPersuasionRounds: $('codPersuasionRounds').value,
+      codNote: $('codNote').value,
+    },
+    shippingZones: [...$('zones').children].map((r) => ({ name: r.querySelector('.z-name').value, fee: r.querySelector('.z-fee').value, keywords: r.querySelector('.z-kw').value })),
+    followUps: [...$('followUps').children].map((r) => ({ delayHours: r.querySelector('.f-h').value, text: r.querySelector('.f-t').value })),
+    paymentReminder: $('paymentReminder').value,
+    blast: Object.fromEntries(['perDay', 'minDelaySec', 'maxDelaySec', 'startHour', 'endHour'].map((k) => [k, $(k).value])),
+  };
+}
+async function save(msgEl) {
+  try { fillSettings((await api('/api/settings', collectSettings())).settings); flash(msgEl, '✓ Tersimpan. Langsung berlaku untuk chat berikutnya.'); return true; }
+  catch (e) { flash(msgEl, e.message, false); return false; }
+}
+document.querySelectorAll('button.save').forEach((b) => { b.onclick = () => save(b.nextElementSibling); });
+api('/api/settings').then(fillSettings);
+
+// ---------- Blast ----------
+let blastDirty = false; // jangan timpa ketikan yang belum disimpan
+async function loadBlast() {
+  const f = await api('/api/blast');
+  if (!blastDirty) { $('blastList').value = f.list; $('blastMessage').value = f.message; }
+  updateBlastPreview();
+  renderBlastState((await api('/api/state')).blast, $('blastState'));
+}
+function updateBlastPreview() {
+  const lines = $('blastList').value.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#'));
+  $('blastCount').textContent = `${lines.length} baris nomor`;
+  const name = (lines[0] || '').split(/[,;\t]/).slice(1).join(' ').trim() || 'Kak';
+  $('blastPreview').textContent = $('blastMessage').value
+    .replace(/\{nama\}/gi, name).replace(/\{([^{}]*\|[^{}]*)\}/g, (_, o) => o.split('|')[0]).replace(/Kak Kak/g, 'Kak') || '(pesan masih kosong)';
+}
+$('blastList').oninput = () => { blastDirty = true; updateBlastPreview(); };
+$('blastMessage').oninput = () => { blastDirty = true; updateBlastPreview(); };
+async function saveBlast(msgEl) {
+  await api('/api/blast', { list: $('blastList').value, message: $('blastMessage').value });
+  blastDirty = false;
+  return save(msgEl);
+}
+$('blastSave').onclick = async () => { try { if (await saveBlast($('blastSaveMsg'))) loadBlast(); } catch (e) { flash($('blastSaveMsg'), e.message, false); } };
+$('blastStart').onclick = async () => {
+  try {
+    if (!(await saveBlast($('blastMsg')))) return;
+    const r = await api('/api/blast/start', {}); flash($('blastMsg'), r.message); renderBlastState(r.status, $('blastState'));
+  } catch (e) { flash($('blastMsg'), e.message, false); }
+};
+$('blastStop').onclick = async () => { const r = await api('/api/blast/stop', {}); flash($('blastMsg'), 'Blast dihentikan.'); renderBlastState(r.status, $('blastState')); };
+setInterval(() => { if ($('blast').classList.contains('on')) api('/api/state').then((s) => renderBlastState(s.blast, $('blastState'))).catch(() => {}); }, 5000);
+
+// ---------- Lead ----------
+let leadsCache = [];
+async function loadLeads() { leadsCache = await api('/api/leads'); renderLeads(); }
+function renderLeads() {
+  const f = $('leadFilter').value; const q = $('leadSearch').value.toLowerCase();
+  const rows = leadsCache.filter((l) => (!f || l.status === f) && (!q || `${l.phone} ${l.name || ''} ${l.profileName || ''}`.toLowerCase().includes(q)));
+  $('leadRows').innerHTML = rows.map((l) => `<tr>
+    <td>${esc(l.phone)}${l.stage === 'handoff' ? ' <span class="tag nego">admin</span>' : ''}</td>
+    <td>${esc(l.name || l.profileName || '-')}</td>
+    <td><span class="tag ${esc(l.status)}">${esc(l.status)}</span></td>
+    <td class="muted">${esc((l.lastMessage?.text || '').slice(0, 70))}<br><small>${fmtTime(l.lastMessage?.at)}</small></td>
+    <td><button class="btn ghost" data-phone="${esc(l.phone)}">Lihat</button></td></tr>`).join('')
+    || '<tr><td colspan="5" class="muted">Belum ada lead.</td></tr>';
+}
+$('leadFilter').onchange = renderLeads; $('leadSearch').oninput = renderLeads;
+$('leadRows').onclick = (e) => { const p = e.target.dataset.phone; if (p) openLead(p); };
+async function openLead(phone) {
+  const l = await api('/api/leads/' + phone);
+  $('ldTitle').textContent = `${l.name || l.profileName || 'Tanpa nama'} · ${l.phone}`;
+  $('ldInfo').textContent = `Status: ${l.status} · tahap: ${l.stage}` + (l.address ? ` · alamat: ${l.address}` : '') + (l.shippingFee != null ? ` · ongkir ${rupiah(l.shippingFee)}` : '') + (l.payment ? ` · bayar: ${l.payment}` : '');
+  $('ldChat').innerHTML = l.history.map((h) => `<div class="bubble ${h.from === 'bot' ? 'bot' : 'customer'}">${esc(h.text)}<small>${fmtTime(h.at)}</small></div>`).join('');
+  $('ldTake').onclick = async () => { flash($('ldMsg'), (await api(`/api/leads/${phone}/ambil`, {})).message); loadLeads(); };
+  $('ldBack').onclick = async () => { flash($('ldMsg'), (await api(`/api/leads/${phone}/bot`, {})).message); loadLeads(); };
+  $('ldMsg').textContent = '';
+  $('leadDialog').showModal();
+  $('ldChat').scrollTop = $('ldChat').scrollHeight;
+}
+</script>
+</body>
+</html>

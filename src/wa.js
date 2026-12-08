@@ -1,7 +1,7 @@
 // Jalankan bot di WA biasa (scan QR), gratis, di laptop/PC sendiri:
 //   npm run wa
-// Pertama kali muncul QR di layar: scan dari HP (WhatsApp > Perangkat tertaut).
-// Laptop harus tetap nyala dan online supaya bot bisa membalas.
+// Lalu buka http://localhost:3000 di browser laptop: status WA + QR, pengaturan
+// toko, blast, dan daftar lead. Laptop harus tetap nyala dan online.
 //
 // Perintah admin (kirim dari nomor di ADMIN_NUMBERS, atau ketik di chat
 // "Pesan ke diri sendiri" di HP nomor bot):
@@ -14,13 +14,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import makeWASocket, { DisconnectReason, useMultiFileAuthState, fetchLatestBaileysVersion } from 'baileys';
 import qrcode from 'qrcode-terminal';
+import QRCode from 'qrcode';
+import { exec } from 'node:child_process';
 import pino from 'pino';
 import { createBot } from './bot.js';
 import { createJsonStore } from './store/jsonStore.js';
 import { toIncoming, createBaileysSender } from './channels/baileys.js';
 import { isAdminCommand, runAdminCommand } from './engine/admin.js';
+import { business } from './config/business.js';
+import { loadSettings } from './config/settings.js';
+import { createDashboard } from './dashboard/server.js';
 import {
-  BLAST_DEFAULTS, parseList, renderMessage, nextToSend, markSent, randomDelayMs, summary,
+  parseList, renderMessage, nextToSend, markSent, randomDelayMs, summary, dayKey,
 } from './engine/blast.js';
 
 try { process.loadEnvFile('.env'); } catch { /* .env opsional */ }
@@ -34,12 +39,19 @@ const BLAST_MSG = path.resolve('blast/pesan.txt');
 // Isi WA_NOMOR_BOT (628...) untuk menautkan pakai kode 8 huruf, tanpa scan QR
 const PAIR_NUMBER = (env.WA_NOMOR_BOT || '').replace(/\D/g, '').replace(/^0/, '62');
 const FOLLOW_UP_INTERVAL_MS = 5 * 60 * 1000;
-const cfg = {
-  ...BLAST_DEFAULTS,
-  perDay: Number(env.BLAST_PER_HARI || BLAST_DEFAULTS.perDay),
-  minDelaySec: Number(env.BLAST_JEDA_MIN || BLAST_DEFAULTS.minDelaySec),
-  maxDelaySec: Number(env.BLAST_JEDA_MAX || BLAST_DEFAULTS.maxDelaySec),
-};
+const DASHBOARD_PORT = Number(env.DASHBOARD_PORT || 3000);
+const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
+
+// Nilai lama dari .env dipakai sebagai bawaan; pengaturan dari halaman menimpanya
+if (env.BLAST_PER_HARI) business.blast.perDay = Number(env.BLAST_PER_HARI);
+if (env.BLAST_JEDA_MIN) business.blast.minDelaySec = Number(env.BLAST_JEDA_MIN);
+if (env.BLAST_JEDA_MAX) business.blast.maxDelaySec = Number(env.BLAST_JEDA_MAX);
+try {
+  if (loadSettings(SETTINGS_FILE)) console.log('Pengaturan toko dibaca dari', SETTINGS_FILE);
+} catch (e) {
+  console.error('Pengaturan di', SETTINGS_FILE, 'tidak valid, pakai bawaan:', e.message);
+}
+const cfg = () => business.blast;
 
 const store = createJsonStore(path.join(DATA_DIR, 'leads.json'));
 const replyJid = new Map(); // nomor -> jid untuk membalas (penting untuk LID)
@@ -58,12 +70,12 @@ const saveLog = (log) => { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.write
 const loadList = () => (fs.existsSync(BLAST_LIST) ? parseList(fs.readFileSync(BLAST_LIST, 'utf8')) : []);
 
 function blastStatus() {
-  return summary({ list: loadList(), log: loadLog(), cfg }) + (blastTimer ? ' (sedang jalan)' : ' (berhenti)');
+  return summary({ list: loadList(), log: loadLog(), cfg: cfg() }) + (blastTimer ? ' (sedang jalan)' : ' (berhenti)');
 }
 
 function startBlast() {
   if (!fs.existsSync(BLAST_LIST) || !fs.existsSync(BLAST_MSG)) {
-    return 'File blast/daftar.txt dan blast/pesan.txt belum ada. Contohnya ada di folder blast/.';
+    return 'Daftar nomor atau pesan blast belum diisi. Isi dulu di halaman pengaturan (menu Blast).';
   }
   if (blastTimer) return 'Blast sudah jalan. ' + blastStatus();
   blastTimer = setTimeout(blastTick, 1000);
@@ -79,10 +91,10 @@ function stopBlast() {
 async function blastTick() {
   const list = loadList();
   const log = loadLog();
-  const next = nextToSend({ list, log, store, cfg });
+  const next = nextToSend({ list, log, store, cfg: cfg() });
   if (next.wait === 'selesai') {
     blastTimer = null;
-    await bot.notifyAdmins('✅ Blast selesai. ' + summary({ list, log, cfg }));
+    await bot.notifyAdmins('✅ Blast selesai. ' + summary({ list, log, cfg: cfg() }));
     return;
   }
   if (next.wait || !sock) { // di luar jam / kuota habis / belum tersambung: cek lagi 10 menit
@@ -106,11 +118,37 @@ async function blastTick() {
     await sock.sendMessage(check.jid || jid, { text });
     markSent(log, phone);
     saveLog(log);
-    console.log(`Blast terkirim ke ${phone}. ${summary({ list, log, cfg })}`);
+    console.log(`Blast terkirim ke ${phone}. ${summary({ list, log, cfg: cfg() })}`);
   } catch (e) {
     console.error('Blast gagal ke', phone, e.message);
   }
-  blastTimer = setTimeout(blastTick, randomDelayMs(cfg));
+  blastTimer = setTimeout(blastTick, randomDelayMs(cfg()));
+}
+
+function blastFiles() {
+  const read = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '');
+  return { list: read(BLAST_LIST), message: read(BLAST_MSG), validCount: loadList().length };
+}
+
+function saveBlastFiles({ list, message }) {
+  if (String(message || '').length > 4000) throw new Error('Pesan blast terlalu panjang');
+  fs.mkdirSync(path.dirname(BLAST_LIST), { recursive: true });
+  if (list !== undefined) fs.writeFileSync(BLAST_LIST, String(list));
+  if (message !== undefined) fs.writeFileSync(BLAST_MSG, String(message));
+}
+
+function blastState() {
+  const list = loadList();
+  const log = loadLog();
+  return {
+    running: Boolean(blastTimer),
+    total: list.length,
+    sent: list.filter((c) => log.sent[c.phone]).length,
+    invalid: list.filter((c) => log.invalid?.[c.phone]).length,
+    today: log.perDay[dayKey(Date.now())] || 0,
+    cfg: cfg(),
+    text: blastStatus(),
+  };
 }
 
 function handleBlastCommand(text) {
@@ -121,6 +159,9 @@ function handleBlastCommand(text) {
 }
 
 // ---------- Koneksi WhatsApp ----------
+// Status koneksi untuk halaman pengaturan
+const waState = { connected: false, number: null, qr: null, pairingCode: null, lastError: null };
+
 async function connect() {
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
   let version;
@@ -141,7 +182,8 @@ async function connect() {
       pairingRequested = true;
       try {
         const code = await current.requestPairingCode(PAIR_NUMBER);
-        console.log(`\nKODE TAUTKAN: ${code.slice(0, 4)}-${code.slice(4)}`);
+        waState.pairingCode = `${code.slice(0, 4)}-${code.slice(4)}`;
+        console.log(`\nKODE TAUTKAN: ${waState.pairingCode}`);
         console.log('Di HP nomor bot: WhatsApp > Perangkat tertaut > Tautkan perangkat >');
         console.log('"Tautkan dengan nomor telepon saja", lalu masukkan kode di atas.\n');
       } catch (e) {
@@ -150,15 +192,19 @@ async function connect() {
       return;
     }
     if (qr) {
-      console.log('\nScan QR ini dari HP: WhatsApp > Perangkat tertaut > Tautkan perangkat\n');
+      waState.qr = qr;
+      console.log(`\nScan QR di http://localhost:${DASHBOARD_PORT} (lebih mudah), atau QR ini dari HP:`);
+      console.log('WhatsApp > Perangkat tertaut > Tautkan perangkat');
       qrcode.generate(qr, { small: true });
     }
     if (connection === 'open') {
+      Object.assign(waState, { connected: true, number: current.user?.id?.split(':')[0] || null, qr: null, pairingCode: null, lastError: null });
       console.log(`\n✅ Tersambung sebagai ${current.user?.id?.split(':')[0]}. Bot siap membalas.`);
     }
     if (connection === 'close') {
       if (sock === current) sock = null;
       const code = lastDisconnect?.error?.output?.statusCode;
+      Object.assign(waState, { connected: false, lastError: lastDisconnect?.error?.message || null });
       if (code === DisconnectReason.loggedOut) {
         console.log('WhatsApp keluar (logout). Sesi dihapus, scan QR lagi.');
         fs.rmSync(AUTH_DIR, { recursive: true, force: true });
@@ -199,8 +245,37 @@ async function onMessage(msg, current) {
   await bot.onIncoming(msg);
 }
 
+async function logout() {
+  try { await sock?.logout(); } catch { /* sudah terputus */ }
+  fs.rmSync(AUTH_DIR, { recursive: true, force: true });
+  Object.assign(waState, { connected: false, number: null, qr: null });
+}
+
 fs.mkdirSync(DATA_DIR, { recursive: true });
 console.log('Menyalakan bot WA (jalur gratis, scan QR)...');
 console.log(`Lead disimpan di ${path.join(DATA_DIR, 'leads.json')}`);
+
+const dashboard = createDashboard({
+  store,
+  settingsFile: SETTINGS_FILE,
+  wa: {
+    status: async () => ({
+      ...waState,
+      qr: waState.qr && !waState.connected ? await QRCode.toDataURL(waState.qr, { margin: 2, width: 300 }) : null,
+    }),
+    logout,
+  },
+  blast: { files: blastFiles, saveFiles: saveBlastFiles, start: startBlast, stop: stopBlast, status: blastState },
+});
+dashboard.on('error', (e) => console.error(`Halaman pengaturan gagal jalan di port ${DASHBOARD_PORT}:`, e.message));
+dashboard.listen(DASHBOARD_PORT, '127.0.0.1', () => {
+  const url = `http://localhost:${DASHBOARD_PORT}`;
+  console.log(`\n👉 Buka halaman pengaturan: ${url}\n`);
+  if (!env.NO_BROWSER) {
+    const cmd = process.platform === 'win32' ? `start "" "${url}"` : process.platform === 'darwin' ? `open "${url}"` : `xdg-open "${url}"`;
+    exec(cmd, () => {});
+  }
+});
+
 await connect();
 setInterval(() => bot.runFollowUps().catch((e) => console.error('Follow up error', e.message)), FOLLOW_UP_INTERVAL_MS);
