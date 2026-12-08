@@ -1,0 +1,15 @@
+{
+  "name": "blaswa-bot",
+  "version": "0.1.0",
+  "description": "Bot balas WhatsApp: salam, kualifikasi, penawaran, nego, closing, follow up otomatis, handoff ke admin",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/server.js",
+    "simulasi": "node src/cli/simulate.js",
+    "test": "node --test"
+  },
+  "license": "UNLICENSED",
+  "private": true
+}

@@ -1,0 +1,82 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createBot } from '../src/bot.js';
+import { createMemoryStore } from '../src/store/jsonStore.js';
+import { dueFollowUp } from '../src/engine/followup.js';
+import { parseWebhook } from '../src/channels/whatsappCloud.js';
+import { STAGE } from '../src/engine/flow.js';
+
+const H = 3600 * 1000;
+
+function setup() {
+  const sent = [];
+  const sender = {
+    sendText: async (to, text) => sent.push({ to, text }),
+    sendTemplate: async (to, name) => sent.push({ to, template: name }),
+  };
+  const store = createMemoryStore();
+  const bot = createBot({ store, sender, adminNumbers: ['628999'], log: { error() {} } });
+  return { bot, store, sent };
+}
+
+test('handoff mengirim notifikasi ke admin, #bot mengembalikan', async () => {
+  const { bot, store, sent } = setup();
+  await bot.onIncoming({ from: '628111', text: 'halo' });
+  await bot.onIncoming({ from: '628111', text: 'mau ngobrol sama admin' });
+  assert.ok(sent.some((m) => m.to === '628999' && /HANDOFF/.test(m.text)));
+  assert.equal(store.get('628111').stage, STAGE.HANDOFF);
+
+  await bot.onIncoming({ from: '628999', text: '#bot 628111' });
+  assert.equal(store.get('628111').stage, STAGE.ASK_NAME);
+
+  await bot.onIncoming({ from: '628999', text: '#leads' });
+  assert.match(sent.at(-1).text, /baru: 1/);
+});
+
+test('follow up: teks dalam 24 jam, template setelahnya, berhenti saat dibalas', async () => {
+  const { bot, store, sent } = setup();
+  const t0 = Date.UTC(2026, 0, 1);
+  await bot.onIncoming({ from: '628222', text: 'halo', now: t0 });
+  await bot.onIncoming({ from: '628222', text: 'Joko', now: t0 });
+
+  assert.equal((await bot.runFollowUps(t0 + 1 * H)).length, 0);
+  let s = await bot.runFollowUps(t0 + 3 * H);
+  assert.equal(s.length, 1);
+  assert.match(sent.at(-1).text, /Kak Joko/);
+
+  s = await bot.runFollowUps(t0 + 23 * H);
+  assert.equal(s.length, 1);
+
+  s = await bot.runFollowUps(t0 + 72 * H);
+  assert.equal(s[0].template, 'follow_up_1');
+  assert.equal(sent.at(-1).template, 'follow_up_1');
+
+  assert.equal((await bot.runFollowUps(t0 + 200 * H)).length, 0);
+
+  await bot.onIncoming({ from: '628222', text: 'sendiri', now: t0 + 201 * H });
+  assert.equal(store.get('628222').followUpCount, 0);
+});
+
+test('tidak follow up lead yang ditangani admin atau sudah opt out', () => {
+  const base = { lastInboundAt: 0, followUpCount: 0, history: [] };
+  assert.equal(dueFollowUp({ ...base, stage: STAGE.HANDOFF }, 10 * H), null);
+  assert.equal(dueFollowUp({ ...base, stage: STAGE.OPTOUT }, 10 * H), null);
+  assert.ok(dueFollowUp({ ...base, stage: STAGE.OFFER }, 10 * H));
+});
+
+test('parse webhook WhatsApp', () => {
+  const body = {
+    entry: [{ changes: [{ value: {
+      contacts: [{ wa_id: '628333', profile: { name: 'Sari' } }],
+      messages: [
+        { id: 'wamid.1', from: '628333', timestamp: '1767225600', type: 'text', text: { body: 'halo' } },
+        { id: 'wamid.2', from: '628333', timestamp: '1767225601', type: 'image', image: {} },
+      ],
+    } }] }],
+  };
+  const msgs = parseWebhook(body);
+  assert.equal(msgs.length, 2);
+  assert.equal(msgs[0].profileName, 'Sari');
+  assert.equal(msgs[0].text, 'halo');
+  assert.equal(msgs[1].text, 'bukti');
+});
