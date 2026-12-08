@@ -27,6 +27,8 @@ const LIST = {
     'halo', 'hallo', 'hai', 'hi', 'assalamualaikum', 'assalamu', 'pagi', 'siang',
     'sore', 'malam', 'permisi', 'info', 'min', 'kak',
   ],
+  cod: ['cod', 'codnya', 'bayar di tempat', 'bayar ditempat', 'cash on delivery', 'bayar dirumah', 'bayar di rumah', 'bayar pas sampai', 'bayar kalau sampai'],
+  ongkir: ['ongkir', 'ongkirnya', 'ongkosnya', 'ongkos kirim', 'ongkos', 'biaya kirim', 'biaya pengiriman', 'ekspedisi', 'kurir'],
   reseller: ['reseller', 'jual lagi', 'dijual', 'dropship', 'grosir', 'partai', 'usaha'],
 };
 
@@ -66,6 +68,8 @@ export function detectIntents(text) {
   if (hasAny(norm, LIST.no)) out.add('no');
   if (hasAny(norm, LIST.greeting)) out.add('greeting');
   if (hasAny(norm, LIST.reseller)) out.add('reseller');
+  if (hasAny(norm, LIST.cod)) out.add('cod');
+  if (hasAny(norm, LIST.ongkir)) out.add('ongkir');
 
   const pkg = pickPackage(norm);
   if (pkg) out.add('choose');
