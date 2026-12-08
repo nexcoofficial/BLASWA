@@ -25,6 +25,7 @@ export const STAGE = {
   OFFER: 'offer',
   NEGO: 'nego',
   ASK_ADDRESS: 'ask_address',
+  ASK_PROVINCE: 'ask_province',
   WAIT_PAYMENT: 'wait_payment',
   DONE: 'done',
   HANDOFF: 'handoff',
@@ -34,7 +35,7 @@ export const STAGE = {
 
 // Tahap di mana bot masih aktif mengejar lead (dipakai follow up)
 export const ACTIVE_STAGES = new Set([
-  STAGE.ASK_NAME, STAGE.ASK_NEED, STAGE.OFFER, STAGE.NEGO, STAGE.ASK_ADDRESS, STAGE.WAIT_PAYMENT,
+  STAGE.ASK_NAME, STAGE.ASK_NEED, STAGE.OFFER, STAGE.NEGO, STAGE.ASK_ADDRESS, STAGE.ASK_PROVINCE, STAGE.WAIT_PAYMENT,
 ]);
 
 // Setelah sekian pesan berturut-turut yang tidak dimengerti, bot oper ke admin
@@ -56,6 +57,8 @@ export function newLead(phone, now = Date.now(), profileName = null) {
     discountPercent: 0,
     address: null,
     codAsks: 0,
+    shippingZone: null,
+    shippingFee: null,
     payment: null, // 'transfer' | 'cod'
     confused: 0,
     followUpCount: 0,
@@ -92,6 +95,22 @@ function offerText(lead) {
     '',
     'Balas dengan angka paketnya ya (misal: 2).',
   ].join('\n');
+}
+
+// Cari zona ongkir dari teks alamat
+export function detectZone(text) {
+  const norm = ` ${String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `;
+  return business.shippingZones.find((z) => z.keywords.some((k) => norm.includes(` ${k.toLowerCase()} `))) || null;
+}
+
+function shippingList() {
+  return 'Ongkir: ' + business.shippingZones.map((z) => `${z.name} ${formatRupiah(z.fee)}`).join(', ') + '.';
+}
+
+// "Ongkir (Pulau Jawa): Rp10.000\nTotal transfer: Rp189.000"
+function totalText(lead) {
+  if (lead.shippingFee == null) return '';
+  return `Ongkir (${lead.shippingZone}): ${formatRupiah(lead.shippingFee)}\n*Total transfer: ${formatRupiah(finalPrice(lead) + lead.shippingFee)}*`;
 }
 
 function orderSummary(lead) {
@@ -178,13 +197,16 @@ export function handleMessage(lead, text, now = Date.now()) {
     return false;
   };
 
-  const PRE_PAYMENT = [STAGE.OFFER, STAGE.NEGO, STAGE.ASK_ADDRESS, STAGE.WAIT_PAYMENT];
+  const PRE_PAYMENT = [STAGE.OFFER, STAGE.NEGO, STAGE.ASK_ADDRESS, STAGE.ASK_PROVINCE, STAGE.WAIT_PAYMENT];
   if (PRE_PAYMENT.includes(lead.stage) && intents.has('cod') && !intents.has('paid')) {
     return persuadeTransfer(lead, text, out, now);
   }
   if (PRE_PAYMENT.includes(lead.stage) && intents.has('ongkir') && !packageId) {
     lead.confused = 0;
-    out.replies.push(`${business.shippingInfo}\n\n${stagePrompt(lead)}`);
+    const info = lead.shippingFee != null
+      ? `Ongkir ke ${lead.shippingZone}: ${formatRupiah(lead.shippingFee)} 🙏`
+      : `${shippingList()} Total pastinya saya hitungkan setelah Kakak kirim alamat ya.`;
+    out.replies.push(`${info}\n\n${stagePrompt(lead)}`);
     return finish(out, now);
   }
 
@@ -271,25 +293,26 @@ export function handleMessage(lead, text, now = Date.now()) {
       }
       lead.address = clean;
       lead.confused = 0;
-      if (lead.payment === 'cod') {
-        // Sudah sepakat COD sebelumnya
-        lead.stage = STAGE.DONE;
-        out.replies.push(
-          `Terima kasih ${callName(lead)}! Pesanan COD Kakak:\n${orderSummary(lead)}\nDikirim ke: ${clean}\n\n` +
-          `${business.payment.codNote}\nResi kami kirim di sini setelah paket dikirim 🙏`,
-        );
-        out.notifyAdmin.push(`📦 PESANAN COD ${lead.phone} (${lead.name || '-'})\n${orderSummary(lead)}\nAlamat: ${clean}`);
+      const zone = detectZone(clean);
+      if (!zone) {
+        lead.stage = STAGE.ASK_PROVINCE;
+        out.replies.push(`Terima kasih ${callName(lead)}! Untuk hitung ongkir, alamatnya di kota/provinsi mana ya Kak?`);
         break;
       }
-      lead.stage = STAGE.WAIT_PAYMENT;
-      out.replies.push(
-        `Terima kasih ${callName(lead)}! Pesanan Kakak:\n${orderSummary(lead)}\nDikirim ke: ${clean}\n\n` +
-        `Pembayaran: ${business.payment.transferInfo}\n` +
-        `Begitu bukti transfer dikirim di sini, pesanan langsung kami proses 🚀`,
-      );
-      out.notifyAdmin.push(
-        `🛒 PESANAN BARU ${lead.phone} (${lead.name || '-'})\n${orderSummary(lead)}\nAlamat: ${clean}`,
-      );
+      afterAddress(lead, zone, out);
+      break;
+    }
+
+    case STAGE.ASK_PROVINCE: {
+      if (intents.has('reject')) return markLost(lead, out, now);
+      const zone = detectZone(text);
+      if (!zone) {
+        if (!confused()) out.replies.push(`Maaf ${callName(lead)}, mohon tulis nama kota atau provinsinya ya (misal: Surabaya, Jawa Timur) 🙏`);
+        break;
+      }
+      lead.address = `${lead.address} (${String(text).trim()})`;
+      lead.confused = 0;
+      afterAddress(lead, zone, out);
       break;
     }
 
@@ -304,7 +327,7 @@ export function handleMessage(lead, text, now = Date.now()) {
       }
       if (intents.has('yes') || intents.has('buy')) {
         lead.confused = 0;
-        out.replies.push(`Siap ${callName(lead)}! Silakan ${business.payment.transferInfo}.\nTotal: ${orderSummary(lead)}\nKirim foto bukti transfernya di sini ya 🙏`);
+        out.replies.push(`Siap ${callName(lead)}! Silakan ${business.payment.transferInfo}.\n${orderSummary(lead)}\n${totalText(lead)}\nKirim foto bukti transfernya di sini ya 🙏`);
         break;
       }
       if (!confused()) out.replies.push(stagePrompt(lead));
@@ -324,6 +347,30 @@ export function handleMessage(lead, text, now = Date.now()) {
   return finish(out, now);
 }
 
+// Alamat dan zona ongkir sudah diketahui: kirim ringkasan + cara bayar
+function afterAddress(lead, zone, out) {
+  lead.shippingZone = zone.name;
+  lead.shippingFee = zone.fee;
+  const clean = lead.address;
+  if (lead.payment === 'cod') {
+    // Sudah sepakat COD sebelumnya
+    lead.stage = STAGE.DONE;
+    out.replies.push(
+      `Terima kasih ${callName(lead)}! Pesanan COD Kakak:\n${orderSummary(lead)}\n${totalText(lead).replace('Total transfer', 'Total bayar ke kurir')}\nDikirim ke: ${clean}\n\n` +
+      `${business.payment.codNote}\nResi kami kirim di sini setelah paket dikirim 🙏`,
+    );
+    out.notifyAdmin.push(`📦 PESANAN COD ${lead.phone} (${lead.name || '-'})\n${orderSummary(lead)}\n${totalText(lead)}\nAlamat: ${clean}`);
+    return;
+  }
+  lead.stage = STAGE.WAIT_PAYMENT;
+  out.replies.push(
+    `Terima kasih ${callName(lead)}! Pesanan Kakak:\n${orderSummary(lead)}\n${totalText(lead)}\nDikirim ke: ${clean}\n\n` +
+    `Pembayaran: ${business.payment.transferInfo}\n` +
+    'Begitu bukti transfer dikirim di sini, pesanan langsung kami proses 🚀',
+  );
+  out.notifyAdmin.push(`🛒 PESANAN BARU ${lead.phone} (${lead.name || '-'})\n${orderSummary(lead)}\n${totalText(lead)}\nAlamat: ${clean}`);
+}
+
 // Kalimat untuk melanjutkan tahap yang sedang berjalan
 function stagePrompt(lead) {
   switch (lead.stage) {
@@ -333,7 +380,9 @@ function stagePrompt(lead) {
     case STAGE.ASK_ADDRESS:
       return 'Silakan kirim nama penerima, alamat lengkap, dan no HP ya Kak 🙏';
     case STAGE.WAIT_PAYMENT:
-      return `Untuk pembayarannya: ${business.payment.transferInfo}. Total: ${orderSummary(lead)}\nKirim foto bukti transfernya di sini ya Kak 🙏`;
+      return `Untuk pembayarannya: ${business.payment.transferInfo}.\n${orderSummary(lead)}\n${totalText(lead)}\nKirim foto bukti transfernya di sini ya Kak 🙏`;
+    case STAGE.ASK_PROVINCE:
+      return 'Alamatnya di kota/provinsi mana ya Kak? Supaya ongkirnya bisa saya hitungkan.';
     default:
       return '';
   }
@@ -374,7 +423,10 @@ function persuadeTransfer(lead, text, out, now) {
   lead.payment = 'cod';
   if (lead.stage === STAGE.WAIT_PAYMENT) {
     lead.stage = STAGE.DONE;
-    out.replies.push(`Baik ${callName(lead)}, pesanan kami proses dengan COD ya 🙏\n${pay.codNote}\nResi kami kirim di sini setelah paket dikirim.`);
+    out.replies.push(
+      `Baik ${callName(lead)}, pesanan kami proses dengan COD ya 🙏\n${orderSummary(lead)}\n` +
+      `${totalText(lead).replace('Total transfer', 'Total bayar ke kurir')}\n${pay.codNote}\nResi kami kirim di sini setelah paket dikirim.`,
+    );
     out.notifyAdmin.push(`📦 PESANAN COD dari ${lead.phone} (${lead.name || '-'})\n${orderSummary(lead)}\nAlamat: ${lead.address}`);
   } else {
     out.replies.push(`Baik ${callName(lead)}, COD bisa kami bantu 🙏 ${pay.codNote}\n\n${stagePrompt(lead)}`);

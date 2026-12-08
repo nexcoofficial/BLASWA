@@ -43,8 +43,35 @@ export const business = {
     codNote: 'Biaya COD dari ekspedisi ditanggung pembeli dan dibayar ke kurir saat paket sampai.',
   },
 
-  // TEBAKAN: jawaban saat pembeli tanya ongkir
-  shippingInfo: 'Ongkir dihitung sesuai alamat. Admin kami kirim total (harga + ongkir) di chat ini sebelum Kakak transfer ya.',
+  // Ongkir tetap per wilayah. Bot mencari kata kunci di alamat pembeli (huruf
+  // besar/kecil tidak berpengaruh). Zona pertama yang cocok dipakai. Kalau tidak
+  // ada yang cocok, bot menanyakan provinsi; masih tidak cocok, oper ke admin.
+  // TEBAKAN: tarif dan pembagian zona
+  shippingZones: [
+    {
+      name: 'Pulau Jawa',
+      fee: 10000,
+      keywords: [
+        'jawa', 'jatim', 'jateng', 'jabar', 'dki', 'jakarta', 'banten', 'yogyakarta', 'jogja', 'yogya', 'diy',
+        'surabaya', 'gresik', 'sidoarjo', 'malang', 'mojokerto', 'pasuruan', 'probolinggo', 'lamongan', 'tuban',
+        'bojonegoro', 'kediri', 'blitar', 'tulungagung', 'madiun', 'ngawi', 'jember', 'banyuwangi', 'madura',
+        'bangkalan', 'sampang', 'pamekasan', 'sumenep', 'semarang', 'solo', 'surakarta', 'magelang', 'purwokerto',
+        'tegal', 'pekalongan', 'kudus', 'pati', 'jepara', 'klaten', 'boyolali', 'cilacap', 'bandung', 'bekasi',
+        'depok', 'bogor', 'karawang', 'cirebon', 'tasikmalaya', 'sukabumi', 'cianjur', 'garut', 'purwakarta',
+        'tangerang', 'serang', 'cilegon', 'sleman', 'bantul',
+      ],
+    },
+    {
+      name: 'Luar Jawa',
+      fee: 25000,
+      keywords: [
+        'bali', 'ntb', 'ntt', 'lombok', 'sumatera', 'sumatra', 'medan', 'aceh', 'padang', 'riau', 'pekanbaru',
+        'batam', 'jambi', 'palembang', 'bengkulu', 'lampung', 'bangka', 'belitung', 'kalimantan', 'pontianak',
+        'banjarmasin', 'balikpapan', 'samarinda', 'palangkaraya', 'sulawesi', 'makassar', 'manado', 'palu',
+        'kendari', 'gorontalo', 'maluku', 'ambon', 'ternate', 'papua', 'jayapura', 'sorong', 'denpasar', 'mataram', 'kupang',
+      ],
+    },
+  ],
 
   // Follow up otomatis untuk lead yang berhenti membalas.
   // delayHours dihitung dari pesan terakhir pelanggan.

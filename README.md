@@ -123,7 +123,8 @@ Semua ada di `src/config/business.js` kecuali disebut lain:
 - Nama toko, nama bot, daftar paket dan harga.
 - Diskon maksimal 10% dalam 2 ronde nego; harga diskon dibulatkan ke ribuan.
 - Aturan rekomendasi paket (jual lagi atau ≥5 pcs → paket reseller; 1 pcs → paket hemat) di `src/engine/flow.js`.
-- Info pembayaran (rekening contoh dan COD).
+- Pembayaran (`payment`): rekening, keuntungan dan bonus transfer, bujukan COD, COD diterima atau tidak.
+- Ongkir per wilayah (`shippingZones`): tarif dan kata kunci kota/provinsi.
 - Jadwal dan isi follow up, nama template `follow_up_1`.
 - Kata kunci deteksi maksud di `src/engine/intents.js` (berbasis kata kunci, belum AI).
 - Status tambahan `batal`.

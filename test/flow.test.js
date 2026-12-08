@@ -166,5 +166,25 @@ test('tanya ongkir dijawab tanpa oper ke admin, alur lanjut', () => {
   const lead = toPayment();
   const r = handleMessage(lead, 'ongkirnya berapa kak?');
   assert.equal(lead.stage, STAGE.WAIT_PAYMENT);
-  assert.match(r.replies[0], /Ongkir/);
+  assert.match(r.replies[0], /Ongkir ke Pulau Jawa: Rp10\.000/);
+});
+
+test('ongkir per wilayah: total dihitung dari alamat', async () => {
+  const { detectZone } = await import('../src/engine/flow.js');
+  assert.equal(detectZone('Jl tajung Rejo ujung pangkah Gresik Jawa Timur').name, 'Pulau Jawa');
+  assert.equal(detectZone('Jl. Sudirman 5, Medan').name, 'Luar Jawa');
+  assert.equal(detectZone('Jl. Mangga 3 RT 2'), null);
+  const lead = toPayment();
+  const summary = lead.history.filter((h) => h.from === 'bot').at(-1).text;
+  assert.match(summary, /Total transfer: Rp189\.000/);
+});
+
+test('alamat tanpa kota: bot tanya provinsi dulu', () => {
+  const lead = newLead('62833', 0);
+  for (const t of ['halo', 'Dewi', 'sendiri', '1', 'Dewi, Jl. Mangga 3 RT 2 dekat masjid, 0812']) handleMessage(lead, t);
+  assert.equal(lead.stage, STAGE.ASK_PROVINCE);
+  const r = handleMessage(lead, 'makassar');
+  assert.equal(lead.stage, STAGE.WAIT_PAYMENT);
+  assert.equal(lead.shippingFee, 25000);
+  assert.match(r.replies[0], /Total transfer: Rp124\.000/);
 });
