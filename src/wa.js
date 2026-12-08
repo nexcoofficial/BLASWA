@@ -31,6 +31,8 @@ const AUTH_DIR = path.join(DATA_DIR, 'wa-auth');
 const BLAST_LOG = path.join(DATA_DIR, 'blast-log.json');
 const BLAST_LIST = path.resolve('blast/daftar.txt');
 const BLAST_MSG = path.resolve('blast/pesan.txt');
+// Isi WA_NOMOR_BOT (628...) untuk menautkan pakai kode 8 huruf, tanpa scan QR
+const PAIR_NUMBER = (env.WA_NOMOR_BOT || '').replace(/\D/g, '').replace(/^0/, '62');
 const FOLLOW_UP_INTERVAL_MS = 5 * 60 * 1000;
 const cfg = {
   ...BLAST_DEFAULTS,
@@ -127,13 +129,26 @@ async function connect() {
     auth: state,
     ...(version ? { version } : {}),
     logger: pino({ level: 'silent' }),
-    browser: ['BLASWA', 'Chrome', '1.0'],
     markOnlineOnConnect: false,
   });
   const current = sock;
   sock.ev.on('creds.update', saveCreds);
 
-  sock.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
+  let pairingRequested = false;
+  sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
+    if (qr && PAIR_NUMBER && !state.creds.registered) {
+      if (pairingRequested) return;
+      pairingRequested = true;
+      try {
+        const code = await current.requestPairingCode(PAIR_NUMBER);
+        console.log(`\nKODE TAUTKAN: ${code.slice(0, 4)}-${code.slice(4)}`);
+        console.log('Di HP nomor bot: WhatsApp > Perangkat tertaut > Tautkan perangkat >');
+        console.log('"Tautkan dengan nomor telepon saja", lalu masukkan kode di atas.\n');
+      } catch (e) {
+        console.error('Gagal minta kode tautkan:', e.message);
+      }
+      return;
+    }
     if (qr) {
       console.log('\nScan QR ini dari HP: WhatsApp > Perangkat tertaut > Tautkan perangkat\n');
       qrcode.generate(qr, { small: true });
