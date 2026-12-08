@@ -82,6 +82,19 @@ up, `/admin #leads` mengirim perintah admin, `/lead` melihat data lead.
 Jalur WhatsApp ada di `src/channels/whatsappCloud.js`. Alur bot tidak
 bergantung padanya, jadi jalur lain bisa ditambah tanpa mengubah alur.
 
+## Pasang di Railway (server online)
+
+GitHub Pages tidak bisa menjalankan bot ini karena hanya untuk halaman statis.
+Railway menjalankan `node src/server.js` langsung dari repo ini (`railway.json`).
+
+1. Di railway.com: New Project > Deploy from GitHub repo > pilih repo ini, branch `main`.
+2. Tab Variables: isi `WA_TOKEN`, `WA_PHONE_NUMBER_ID`, `WA_VERIFY_TOKEN`,
+   `WA_APP_SECRET`, `ADMIN_NUMBERS`, `ADMIN_KEY`. Jangan isi `PORT`, Railway yang mengatur.
+3. Klik kanan service > Attach Volume, mount path bebas (mis. `/data`).
+   Bot otomatis menyimpan `leads.json` di volume itu, jadi lead tidak hilang saat deploy ulang.
+4. Settings > Networking > Generate Domain. Webhook = `https://<domain>/webhook`.
+5. Cek `https://<domain>/health` harus menjawab `{"ok": true}`.
+
 ## Yang masih TEBAKAN (wajib disesuaikan)
 
 Semua ada di `src/config/business.js` kecuali disebut lain:

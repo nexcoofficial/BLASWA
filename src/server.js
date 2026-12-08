@@ -3,6 +3,7 @@
 
 import http from 'node:http';
 import crypto from 'node:crypto';
+import path from 'node:path';
 import { createBot } from './bot.js';
 import { createCloudSender, parseWebhook } from './channels/whatsappCloud.js';
 import { createJsonStore } from './store/jsonStore.js';
@@ -82,7 +83,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   for (const k of ['WA_TOKEN', 'WA_PHONE_NUMBER_ID', 'WA_VERIFY_TOKEN']) {
     if (!env[k]) { console.error(`Isi ${k} di file .env dulu (lihat .env.example)`); process.exit(1); }
   }
-  const store = createJsonStore();
+  // Di Railway, folder volume otomatis dipakai (RAILWAY_VOLUME_MOUNT_PATH) supaya lead tidak hilang saat deploy ulang.
+  const dataDir = env.DATA_DIR || env.RAILWAY_VOLUME_MOUNT_PATH;
+  const store = createJsonStore(dataDir ? path.join(dataDir, 'leads.json') : undefined);
+  console.log('Lead disimpan di', dataDir ? path.join(dataDir, 'leads.json') : 'data/leads.json');
   const sender = createCloudSender({
     token: env.WA_TOKEN, phoneNumberId: env.WA_PHONE_NUMBER_ID, version: env.WA_GRAPH_VERSION || 'v26.0',
   });
