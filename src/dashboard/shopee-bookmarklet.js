@@ -58,12 +58,15 @@
     return text.slice(0, 600);
   };
 
+  // Tombol yang bukan varian: bagikan, beli, chat, favorit, dll.
+  const SKIP = /beli|keranjang|chat|ikuti|kunjungi|share|bagikan|messenger|facebook|pinterest|twitter|whatsapp|telegram|salin|copy|favorit|suka|laporkan|kupon|voucher/i;
+
   // Grup varian: tombol-tombol pilihan (Warna, Ukuran...) di bagian atas halaman
   const readVariantGroups = () => {
     const buttons = $$('button[aria-label], button.product-variation, [class*="variation"] button').filter((b) => {
       const top = b.getBoundingClientRect().top + scrollY;
       const label = clean(b.getAttribute('aria-label') || b.innerText);
-      return visible(b) && top < 1600 && label && label.length <= 60 && !/beli|keranjang|chat|ikuti|kunjungi/i.test(label);
+      return visible(b) && top < 1600 && label && label.length <= 60 && !SKIP.test(label);
     });
     const groups = new Map();
     for (const b of buttons) {
@@ -99,11 +102,22 @@
       variants.push(v);
     }
   } else if (groups.length === 2) {
-    // Dua grup (mis. Warna x Ukuran): gabungkan namanya, harga ikut harga dasar
+    // Dua grup (mis. Warna x Ukuran): klik tiap pasangan untuk membaca harganya
+    const off = (b) => b.disabled || b.getAttribute('aria-disabled') === 'true';
     for (const a of groups[0]) {
       for (const b of groups[1]) {
         if (variants.length >= 40) break;
-        variants.push({ name: `${label(a)} / ${label(b)}`, cost: null, image: fullImg(a.querySelector('img')?.src) });
+        const v = { name: `${label(a)} / ${label(b)}`, cost: null, image: fullImg(a.querySelector('img')?.src), soldOut: off(a) };
+        if (!off(a)) {
+          if (!isSelected(a)) { a.click(); await sleep(250); }
+          if (off(b)) v.soldOut = true;
+          else {
+            if (!isSelected(b)) { b.click(); await sleep(350); }
+            const p = readPrice();
+            if (p.min && p.min === p.max) v.cost = p.min;
+          }
+        }
+        variants.push(v);
       }
     }
   }
@@ -112,9 +126,13 @@
   const images = [];
   const add = (u) => { const f = fullImg(u); if (f && !images.includes(f)) images.push(f); };
   add(meta('og:image'));
+  // Hanya galeri produk: sisi kiri atas, berbentuk kotak, bukan logo toko atau ikon
   for (const img of $$('img')) {
     const r = img.getBoundingClientRect();
-    if (r.top + scrollY > 1400 || r.width < 40) continue;
+    if (r.top + scrollY > 950 || r.width < 40 || r.left > innerWidth * 0.5) continue;
+    if (Math.abs(r.width - r.height) > r.width * 0.2) continue;
+    if (img.naturalWidth && img.naturalWidth < 120) continue;
+    if (img.closest('[class*="shop"], [class*="avatar"], [class*="logo"]')) continue;
     add(img.currentSrc || img.src);
     if (images.length >= 9) break;
   }
