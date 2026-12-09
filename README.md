@@ -165,3 +165,10 @@ src/server.js              server webhook + endpoint admin
 src/cli/simulate.js        simulator di terminal
 test/                      tes otomatis (npm test)
 ```
+
+## Update dan menyalakan bot di Windows (klik dua kali)
+
+- `JALANKAN-BOT.bat`: menyalakan bot (sama dengan `npm run wa`).
+- `UPDATE-BOT.bat`: tutup dulu jendela bot, lalu klik dua kali. Mengunduh versi
+  terbaru dari GitHub, memasangnya tanpa menyentuh `data\` (toko, produk, lead,
+  login WhatsApp) dan `.env`, menjalankan `npm install`, lalu menyalakan bot lagi.
