@@ -2,14 +2,14 @@
 // dueFollowUp hanya menghitung; pengiriman dilakukan oleh server.
 
 import { business } from '../config/business.js';
-import { ACTIVE_STAGES, STAGE } from './flow.js';
+import { ACTIVE_STAGES, STAGE, productOf } from './flow.js';
 
 const HOUR = 60 * 60 * 1000;
 // Batas jendela layanan pelanggan WhatsApp: teks bebas hanya boleh dalam 24 jam
 export const SERVICE_WINDOW_MS = 24 * HOUR;
 
 function fill(text, lead) {
-  const p = business.packages.find((x) => x.id === (lead.selectedPackage || lead.recommendedPackage));
+  const p = productOf(lead);
   return text
     .replace(/\{name\}/g, lead.name || '')
     .replace(/\{package\}/g, p ? p.name : 'produk kami')

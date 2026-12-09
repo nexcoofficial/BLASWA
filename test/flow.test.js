@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { handleMessage, newLead, extractName, STATUS, STAGE } from '../src/engine/flow.js';
 import { detectIntents } from '../src/engine/intents.js';
+import { business } from '../src/config/business.js';
 
 function chat(lines, lead = newLead('628111')) {
   let last;
@@ -9,7 +10,7 @@ function chat(lines, lead = newLead('628111')) {
   return { lead, last };
 }
 
-test('alur lengkap: salam, kualifikasi, penawaran, closing', () => {
+test('alur lengkap: salam, nama, katalog, varian, jumlah, alamat, bayar', () => {
   const lead = newLead('628111');
   let r = handleMessage(lead, 'halo kak');
   assert.equal(lead.stage, STAGE.ASK_NAME);
@@ -18,42 +19,52 @@ test('alur lengkap: salam, kualifikasi, penawaran, closing', () => {
 
   r = handleMessage(lead, 'nama saya budi santoso');
   assert.equal(lead.name, 'Budi Santoso');
-  assert.equal(lead.stage, STAGE.ASK_NEED);
-
-  r = handleMessage(lead, 'pakai sendiri, 2 pcs');
-  assert.equal(lead.status, STATUS.TERTARIK);
   assert.equal(lead.stage, STAGE.OFFER);
-  assert.equal(lead.recommendedPackage, '2');
-  assert.match(r.replies[0], /Paket Reguler/);
+  assert.equal(lead.status, STATUS.TERTARIK);
+  assert.match(r.replies.join('\n'), /Tas Ransel Kanvas.*Rp149\.000/);
+
+  r = handleMessage(lead, '1');
+  assert.equal(lead.stage, STAGE.ASK_VARIANT);
+  assert.match(r.replies[0], /Hitam[\s\S]*Coklat/);
+
+  r = handleMessage(lead, 'yang coklat');
+  assert.equal(lead.variant, 'Coklat');
+  assert.equal(lead.stage, STAGE.ASK_QTY);
 
   r = handleMessage(lead, '2');
+  assert.equal(lead.quantity, 2);
   assert.equal(lead.status, STATUS.CLOSING);
   assert.equal(lead.stage, STAGE.ASK_ADDRESS);
+  assert.match(r.replies[0], /Tas Ransel Kanvas \(Coklat\) x2: Rp298\.000/);
 
   r = handleMessage(lead, 'Budi, Jl. Melati 5 Kec. Coblong Bandung, 08123456789');
   assert.equal(lead.stage, STAGE.WAIT_PAYMENT);
-  assert.equal(r.notifyAdmin.length, 1);
+  assert.match(r.replies[0], /Total transfer: Rp308\.000/);
   assert.match(r.notifyAdmin[0], /PESANAN BARU/);
 
   r = handleMessage(lead, 'sudah transfer kak');
   assert.equal(lead.stage, STAGE.DONE);
   assert.match(r.notifyAdmin[0], /KONFIRMASI/);
+  assert.deepEqual(r.decrementStock, { productId: '1', variant: 'Coklat', qty: 2 });
 });
 
-test('tanya harga di pesan pertama langsung dapat penawaran', () => {
+test('tanya harga di pesan pertama langsung dapat katalog', () => {
   const { lead, last } = chat(['permisi kak, harganya berapa?']);
   assert.equal(lead.stage, STAGE.OFFER);
   assert.equal(lead.status, STATUS.TERTARIK);
-  assert.match(last.replies.join('\n'), /Paket Hemat/);
+  assert.match(last.replies.join('\n'), /Tas Selempang Mini/);
 });
 
-test('reseller direkomendasikan paket reseller', () => {
-  const { lead } = chat(['halo', 'Siti', 'mau buat dijual lagi']);
-  assert.equal(lead.recommendedPackage, '3');
+test('produk, varian, dan jumlah dalam satu pesan langsung ke alamat', () => {
+  const { lead, last } = chat(['halo', 'Sari', 'mau ransel hitam 2 pcs']);
+  assert.equal(lead.productId, '1');
+  assert.equal(lead.variant, 'Hitam');
+  assert.equal(lead.stage, STAGE.ASK_ADDRESS);
+  assert.match(last.replies[0], /x2: Rp298\.000/);
 });
 
 test('nego: diskon bertahap lalu handoff ke admin', () => {
-  const { lead } = chat(['halo', 'Andi', 'sendiri', 'kok mahal ya']);
+  const { lead } = chat(['halo', 'Andi', '2', 'kok mahal ya']);
   assert.equal(lead.status, STATUS.NEGO);
   assert.equal(lead.discountPercent, 5);
 
@@ -65,10 +76,17 @@ test('nego: diskon bertahap lalu handoff ke admin', () => {
   assert.match(r.notifyAdmin[0], /HANDOFF/);
 });
 
-test('nego lalu setuju masuk closing dengan harga diskon', () => {
-  const { lead, last } = chat(['halo', 'Andi', 'sendiri', 'bisa diskon?', 'oke deal']);
+test('nego lalu setuju: tanya jumlah, closing dengan harga diskon', () => {
+  const { lead, last } = chat(['halo', 'Andi', '2', 'bisa diskon?', 'oke deal', '1']);
   assert.equal(lead.status, STATUS.CLOSING);
-  assert.match(last.replies[0], /Rp170.000 \(sudah diskon 5%\)/);
+  assert.match(last.replies[0], /Rp85\.000 \(sudah diskon 5%\)/);
+});
+
+test('nego sebelum pilih produk: diminta pilih produk dulu', () => {
+  const { lead, last } = chat(['halo', 'Andi', 'bisa diskon?']);
+  assert.equal(lead.stage, STAGE.OFFER);
+  assert.equal(lead.discountPercent, 0);
+  assert.match(last.replies[0], /pilih dulu produknya/);
 });
 
 test('minta admin kapan saja: bot diam setelahnya', () => {
@@ -79,23 +97,29 @@ test('minta admin kapan saja: bot diam setelahnya', () => {
   assert.equal(r.replies.length, 0);
 });
 
-test('dua kali tidak paham: oper ke admin', () => {
-  const { lead } = chat(['harga', 'asdf qwer', 'zzzz']);
+test('dua kali tidak paham: oper ke admin, pesannya dicatat untuk Belajar', () => {
+  const lead = newLead('628111');
+  handleMessage(lead, 'harga');
+  const r1 = handleMessage(lead, 'asdf qwer');
+  assert.equal(r1.unanswered, 'asdf qwer');
+  handleMessage(lead, 'zzzz');
   assert.equal(lead.stage, STAGE.HANDOFF);
 });
 
 test('menolak jadi batal, stop jadi opt out', () => {
-  let { lead } = chat(['halo', 'Rina', 'sendiri', 'ga jadi deh']);
+  let { lead } = chat(['halo', 'Rina', 'ga jadi deh']);
   assert.equal(lead.status, STATUS.BATAL);
   assert.equal(lead.stage, STAGE.LOST);
   ({ lead } = chat(['halo', 'stop']));
   assert.equal(lead.stage, STAGE.OPTOUT);
 });
 
-test('deteksi maksud: "ga jadi" bukan beli, "harga" bukan "ga"', () => {
+test('deteksi maksud: "ga jadi" bukan beli, "harga" bukan "ga", pilih produk', () => {
   assert.ok(!detectIntents('ga jadi').intents.has('buy'));
   assert.ok(!detectIntents('harga').intents.has('no'));
-  assert.equal(detectIntents('paket 3').packageId, '3');
+  assert.equal(detectIntents('produk 2').productId, '2');
+  assert.equal(detectIntents('yang ransel aja').productId, '1');
+  assert.equal(detectIntents('9').productId, null);
   assert.equal(detectIntents('mau 2 lusin').quantity, 24);
 });
 
@@ -110,7 +134,6 @@ test('nama bisa diganti di tengah obrolan ("nama saya fira")', async () => {
   handleMessage(lead, 'halo kak', 0);
   handleMessage(lead, 'warna merah', 1);
   assert.equal(lead.name, 'Warna Merah');
-  handleMessage(lead, 'buat sendiri 1 pcs', 2);
   assert.equal(lead.stage, 'offer');
   const r = handleMessage(lead, 'Nama saya fira', 3);
   assert.equal(lead.name, 'Fira');
@@ -121,7 +144,7 @@ test('nama bisa diganti di tengah obrolan ("nama saya fira")', async () => {
 
 function toPayment() {
   const lead = newLead('62822', 0);
-  for (const t of ['halo', 'Rina', 'sendiri 2 pcs', '2', 'Rina, Jl. Mawar 10 Kec. Sukajadi Bandung 0812333']) handleMessage(lead, t);
+  for (const t of ['halo', 'Rina', '2', '2', 'Rina, Jl. Mawar 10 Kec. Sukajadi Bandung 0812333']) handleMessage(lead, t);
   assert.equal(lead.stage, STAGE.WAIT_PAYMENT);
   return lead;
 }
@@ -176,15 +199,80 @@ test('ongkir per wilayah: total dihitung dari alamat', async () => {
   assert.equal(detectZone('Jl. Mangga 3 RT 2'), null);
   const lead = toPayment();
   const summary = lead.history.filter((h) => h.from === 'bot').at(-1).text;
-  assert.match(summary, /Total transfer: Rp189\.000/);
+  assert.match(summary, /Total transfer: Rp188\.000/);
 });
 
 test('alamat tanpa kota: bot tanya provinsi dulu', () => {
   const lead = newLead('62833', 0);
-  for (const t of ['halo', 'Dewi', 'sendiri', '1', 'Dewi, Jl. Mangga 3 RT 2 dekat masjid, 0812']) handleMessage(lead, t);
+  for (const t of ['halo', 'Dewi', '2', '1', 'Dewi, Jl. Mangga 3 RT 2 dekat masjid, 0812']) handleMessage(lead, t);
   assert.equal(lead.stage, STAGE.ASK_PROVINCE);
   const r = handleMessage(lead, 'makassar');
   assert.equal(lead.stage, STAGE.WAIT_PAYMENT);
   assert.equal(lead.shippingFee, 25000);
-  assert.match(r.replies[0], /Total transfer: Rp124\.000/);
+  assert.match(r.replies[0], /Total transfer: Rp114\.000/);
+});
+
+// Ubah katalog sementara untuk satu tes
+function withProducts(mutate, fn) {
+  const saved = JSON.parse(JSON.stringify(business.products));
+  mutate(business.products);
+  try { fn(); } finally { business.products = saved; }
+}
+
+test('stok: jumlah melebihi stok ditawarkan sisanya, varian habis dilewati', () => {
+  withProducts((ps) => { ps[1].stock = 1; ps[0].variants[0].stock = 0; }, () => {
+    let { lead, last } = chat(['halo', 'Tono', '2', '3']);
+    assert.equal(lead.stage, STAGE.ASK_QTY);
+    assert.match(last.replies[0], /tinggal 1 pcs/);
+    handleMessage(lead, '1');
+    assert.equal(lead.stage, STAGE.ASK_ADDRESS);
+
+    ({ lead, last } = chat(['halo', 'Tono', '1']));
+    assert.equal(lead.variant, 'Coklat'); // Hitam habis, tinggal satu pilihan
+    assert.equal(lead.stage, STAGE.ASK_QTY);
+  });
+  withProducts((ps) => { ps[1].stock = 0; }, () => {
+    const { lead, last } = chat(['halo', 'Tono', '2']);
+    assert.equal(lead.stage, STAGE.OFFER);
+    assert.match(last.replies[0], /sedang habis/);
+  });
+});
+
+test('katalog dikirim dengan foto kalau produk punya foto', () => {
+  withProducts((ps) => { ps[0].image = 'tas.jpg'; }, () => {
+    const { lead, last } = chat(['halo', 'Ani']);
+    const photo = last.replies.find((x) => typeof x === 'object');
+    assert.equal(photo.image, 'tas.jpg');
+    assert.match(photo.caption, /Tas Ransel Kanvas/);
+    assert.match(lead.history.at(-2).text, /^\[foto\]/);
+  });
+});
+
+test('Buku Jawaban: pertanyaan umum dijawab lalu alur lanjut', () => {
+  business.faq = [{ id: 'f1', keywords: ['bahan'], answer: 'Bahannya kanvas tebal Kak.' }];
+  try {
+    const lead = newLead('62844', 0);
+    handleMessage(lead, 'halo');
+    let r = handleMessage(lead, 'bahannya apa?');
+    assert.match(r.replies[0], /kanvas tebal[\s\S]*nama Kakak/);
+    assert.equal(lead.stage, STAGE.ASK_NAME);
+    handleMessage(lead, 'Bahar'); // bukan pertanyaan: dianggap nama
+    assert.equal(lead.name, 'Bahar');
+    r = handleMessage(lead, 'bahan nya awet ga kak');
+    assert.match(r.replies[0], /kanvas tebal[\s\S]*produk yang mana/);
+    assert.equal(lead.stage, STAGE.OFFER);
+    r = handleMessage(lead, '2'); // angka tetap untuk pilih produk
+    assert.equal(lead.productId, '2');
+  } finally {
+    business.faq = [];
+  }
+});
+
+test('lead lama (versi paket) dipindah ke katalog', () => {
+  const lead = { ...newLead('62855', 0), stage: 'ask_need', selectedPackage: null };
+  delete lead.productId;
+  const r = handleMessage(lead, 'sendiri');
+  assert.equal(lead.productId, null);
+  assert.equal(lead.stage, STAGE.OFFER);
+  assert.ok(r.replies.length);
 });

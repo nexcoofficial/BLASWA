@@ -7,13 +7,25 @@ import { handleMessage, newLead } from './engine/flow.js';
 import { dueFollowUp, markFollowUpSent } from './engine/followup.js';
 import { isAdminCommand, runAdminCommand } from './engine/admin.js';
 
-export function createBot({ store, sender, adminNumbers = [], ignoreServiceWindow = false, log = console }) {
+// hooks (opsional): onUnanswered({ text, phone }) dipanggil saat bot tidak paham,
+// onOrderDone({ phone, productId, variant, qty }) saat pesanan lunas/COD (untuk stok).
+export function createBot({ store, sender, adminNumbers = [], ignoreServiceWindow = false, log = console, hooks = {} }) {
   const admins = new Set(adminNumbers.map((n) => String(n).replace(/\D/g, '')).filter(Boolean));
 
   async function notifyAdmins(text) {
     for (const a of admins) {
       try { await sender.sendText(a, text); } catch (e) { log.error('Gagal kirim ke admin', a, e.message); }
     }
+  }
+
+  // Balasan teks, atau { image, caption } untuk foto produk. Kalau jalur ini tidak
+  // bisa kirim foto (atau fotonya hilang), keterangannya dikirim sebagai teks.
+  async function sendReply(to, r) {
+    if (typeof r === 'string') return sender.sendText(to, r);
+    if (sender.sendImage) {
+      try { return await sender.sendImage(to, r.image, r.caption); } catch (e) { log.error('Gagal kirim foto', r.image, e.message); }
+    }
+    return sender.sendText(to, r.caption);
   }
 
   async function onIncoming({ from, text, profileName = null, now = Date.now() }) {
@@ -30,8 +42,14 @@ export function createBot({ store, sender, adminNumbers = [], ignoreServiceWindo
     const result = handleMessage(lead, text, now);
     store.save(result.lead);
 
-    for (const r of result.replies) await sender.sendText(phone, r);
+    for (const r of result.replies) await sendReply(phone, r);
     for (const n of result.notifyAdmin) await notifyAdmins(n);
+    try {
+      if (result.unanswered && hooks.onUnanswered) await hooks.onUnanswered({ text: result.unanswered, phone, now });
+      if (result.decrementStock && hooks.onOrderDone) await hooks.onOrderDone({ phone, ...result.decrementStock });
+    } catch (e) {
+      log.error('Gagal mencatat', e.message);
+    }
     return result;
   }
 

@@ -3,13 +3,20 @@
 
 import http from 'node:http';
 import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
 import { currentSettings, saveSettings } from '../config/settings.js';
 import { runAdminCommand } from '../engine/admin.js';
 import { STATUS } from '../engine/flow.js';
 
 const PAGE = new URL('./index.html', import.meta.url);
 
-// deps: { store, settingsFile, wa: { status(), logout() }, blast: { files(), saveFiles(), start(), stop(), status() } }
+const PHOTO_RE = /^[a-z0-9_-]{1,80}\.(jpg|jpeg|png|webp)$/i;
+const PHOTO_TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+
+// deps: { store, settingsFile, photosDir, learn (learnStore),
+//         wa: { status(), logout() }, blast: { files(), saveFiles(), start(), stop(), status() } }
 export function createDashboard(deps) {
   return http.createServer(async (req, res) => {
     const send = (code, body, type = 'application/json; charset=utf-8') => {
@@ -28,12 +35,23 @@ export function createDashboard(deps) {
         return send(200, fs.readFileSync(PAGE), 'text/html; charset=utf-8');
       }
 
+      // Foto produk
+      const foto = p.match(/^\/foto\/([^/]+)$/);
+      if (req.method === 'GET' && foto) {
+        const name = decodeURIComponent(foto[1]);
+        const f = deps.photosDir && PHOTO_RE.test(name) ? path.join(deps.photosDir, name) : null;
+        if (!f || !fs.existsSync(f)) return send(404, { error: 'Foto tidak ada' });
+        return send(200, fs.readFileSync(f), PHOTO_TYPES[name.split('.').pop().toLowerCase()]);
+      }
+
       let body = {};
       if (req.method === 'POST') {
         if (!String(req.headers['content-type'] || '').includes('application/json')) {
           return send(415, { error: 'Harus JSON' });
         }
-        body = JSON.parse((await readBody(req)) || '{}');
+        // Foto produk dikirim sebagai data URL: batasnya lebih besar
+        const limit = p === '/api/produk/foto' ? 8e6 : 2e6;
+        body = JSON.parse((await readBody(req, limit)) || '{}');
       }
 
       if (req.method === 'GET' && p === '/api/state') {
@@ -41,7 +59,11 @@ export function createDashboard(deps) {
         const counts = Object.fromEntries(Object.values(STATUS).map((s) => [s, 0]));
         for (const l of leads) counts[l.status] = (counts[l.status] || 0) + 1;
         const handoff = leads.filter((l) => l.stage === 'handoff').length;
-        return send(200, { wa: await deps.wa.status(), blast: deps.blast.status(), counts, total: leads.length, handoff });
+        const learn = deps.learn ? deps.learn.state() : null;
+        return send(200, {
+          wa: await deps.wa.status(), blast: deps.blast.status(), counts, total: leads.length, handoff,
+          unanswered: learn ? learn.unanswered.length : 0, suggestions: learn ? learn.suggestions.length : 0,
+        });
       }
 
       if (p === '/api/settings') {
@@ -70,6 +92,31 @@ export function createDashboard(deps) {
         if (req.method === 'POST' && m[2]) return send(200, { message: runAdminCommand(`#${m[2]} ${m[1]}`, deps.store) });
       }
 
+      if (req.method === 'POST' && p === '/api/produk/foto') {
+        const m2 = String(body.dataUrl || '').match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+        if (!m2) throw new Error('Foto harus JPG, PNG, atau WEBP');
+        const buf = Buffer.from(m2[2], 'base64');
+        if (buf.length > MAX_PHOTO_BYTES) throw new Error('Foto terlalu besar (maks 5 MB)');
+        const ext = m2[1] === 'jpeg' ? 'jpg' : m2[1];
+        const name = `p${Date.now().toString(36)}${crypto.randomBytes(3).toString('hex')}.${ext}`;
+        fs.mkdirSync(deps.photosDir, { recursive: true });
+        fs.writeFileSync(path.join(deps.photosDir, name), buf);
+        return send(200, { ok: true, image: name });
+      }
+
+      // Menu Belajar
+      if (deps.learn && p.startsWith('/api/learn')) {
+        if (req.method === 'GET' && p === '/api/learn') return send(200, deps.learn.state());
+        if (req.method === 'POST' && p === '/api/learn/faq') return send(200, { ok: true, faq: deps.learn.upsertFaq(body) });
+        const del = p.match(/^\/api\/learn\/(faq|unanswered|suggestions)\/([a-z0-9]+)\/hapus$/);
+        if (req.method === 'POST' && del) {
+          if (del[1] === 'faq') deps.learn.deleteFaq(del[2]);
+          if (del[1] === 'unanswered') deps.learn.dismissUnanswered(del[2]);
+          if (del[1] === 'suggestions') deps.learn.dismissSuggestion(del[2]);
+          return send(200, { ok: true });
+        }
+      }
+
       if (req.method === 'POST' && p === '/api/wa/logout') {
         await deps.wa.logout();
         return send(200, { ok: true });
@@ -82,10 +129,10 @@ export function createDashboard(deps) {
   });
 }
 
-function readBody(req) {
+function readBody(req, limit = 2e6) {
   return new Promise((resolve, reject) => {
     let data = '';
-    req.on('data', (c) => { data += c; if (data.length > 2e6) req.destroy(); });
+    req.on('data', (c) => { data += c; if (data.length > limit) req.destroy(); });
     req.on('end', () => resolve(data));
     req.on('error', reject);
   });

@@ -1,12 +1,16 @@
-// Alur penjualan bot: salam -> kualifikasi -> penawaran -> nego -> closing,
-// dengan handoff ke admin kapan saja.
+// Alur penjualan bot: salam -> tanya nama -> katalog -> pilih produk/varian/jumlah
+// -> nego -> alamat & ongkir -> bayar, dengan handoff ke admin kapan saja.
 //
 // handleMessage adalah fungsi murni: menerima lead + pesan, mengembalikan lead
 // yang sudah diperbarui, balasan untuk pelanggan, dan notifikasi untuk admin.
 // Tidak ada pengiriman pesan atau penyimpanan di sini, supaya mudah diuji.
+//
+// Balasan bisa berupa teks biasa, atau { image, caption } untuk foto produk
+// (image = nama file di data/produk/).
 
 import { business, formatRupiah } from '../config/business.js';
-import { detectIntents } from './intents.js';
+import { detectIntents, pickVariant, normalize } from './intents.js';
+import { matchFaq } from './learn.js';
 
 // Status lead yang terlihat di laporan
 export const STATUS = {
@@ -21,8 +25,10 @@ export const STATUS = {
 export const STAGE = {
   NEW: 'new',
   ASK_NAME: 'ask_name',
-  ASK_NEED: 'ask_need',
+  ASK_NEED: 'ask_need', // lama, tidak dipakai lagi (dipindah ke OFFER)
   OFFER: 'offer',
+  ASK_VARIANT: 'ask_variant',
+  ASK_QTY: 'ask_qty',
   NEGO: 'nego',
   ASK_ADDRESS: 'ask_address',
   ASK_PROVINCE: 'ask_province',
@@ -35,11 +41,14 @@ export const STAGE = {
 
 // Tahap di mana bot masih aktif mengejar lead (dipakai follow up)
 export const ACTIVE_STAGES = new Set([
-  STAGE.ASK_NAME, STAGE.ASK_NEED, STAGE.OFFER, STAGE.NEGO, STAGE.ASK_ADDRESS, STAGE.ASK_PROVINCE, STAGE.WAIT_PAYMENT,
+  STAGE.ASK_NAME, STAGE.OFFER, STAGE.ASK_VARIANT, STAGE.ASK_QTY, STAGE.NEGO,
+  STAGE.ASK_ADDRESS, STAGE.ASK_PROVINCE, STAGE.WAIT_PAYMENT,
 ]);
 
 // Setelah sekian pesan berturut-turut yang tidak dimengerti, bot oper ke admin
 const MAX_CONFUSED = 2;
+// Katalog dikirim per foto kalau jumlah produk sebanyak ini atau kurang
+const MAX_PHOTO_PRODUCTS = 6;
 
 export function newLead(phone, now = Date.now(), profileName = null) {
   return {
@@ -49,10 +58,9 @@ export function newLead(phone, now = Date.now(), profileName = null) {
     status: STATUS.BARU,
     stage: STAGE.NEW,
     stageBeforeHandoff: null,
-    need: null,
+    productId: null,
+    variant: null,
     quantity: null,
-    recommendedPackage: null,
-    selectedPackage: null,
     negoRounds: 0,
     discountPercent: 0,
     address: null,
@@ -69,33 +77,92 @@ export function newLead(phone, now = Date.now(), profileName = null) {
   };
 }
 
-function pkg(id) {
-  return business.packages.find((p) => p.id === id) || null;
+// ---------- Produk, varian, stok, harga ----------
+
+const products = () => business.products || [];
+
+export function productOf(lead) {
+  return products().find((p) => p.id === lead.productId) || null;
+}
+
+function variantOf(p, name) {
+  return (p?.variants || []).find((v) => v.name === name) || null;
+}
+
+// Varian yang masih ada stoknya (stok kosong/null = tidak dihitung = tersedia)
+function availableVariants(p) {
+  return (p?.variants || []).filter((v) => v.stock == null || v.stock > 0);
+}
+
+// Sisa stok untuk produk (+ varian). null = tidak dihitung.
+export function stockLeft(p, variantName = null) {
+  const v = variantOf(p, variantName);
+  if (v && v.stock != null) return v.stock;
+  return p?.stock ?? null;
+}
+
+function soldOut(p) {
+  if (!p) return true;
+  if (p.stock != null && p.stock <= 0) return true;
+  return (p.variants || []).length > 0 && availableVariants(p).length === 0;
+}
+
+function unitPrice(lead) {
+  const p = productOf(lead);
+  if (!p) return null;
+  return variantOf(p, lead.variant)?.price ?? p.price;
 }
 
 function finalPrice(lead) {
-  const p = pkg(lead.selectedPackage || lead.recommendedPackage);
-  if (!p) return null;
+  const unit = unitPrice(lead);
+  if (unit == null) return null;
+  const sub = unit * (lead.quantity || 1);
+  if (!lead.discountPercent) return sub;
   // TEBAKAN: harga setelah diskon dibulatkan ke ribuan terdekat
-  return Math.round((p.price * (1 - lead.discountPercent / 100)) / 1000) * 1000;
+  return Math.round((sub * (1 - lead.discountPercent / 100)) / 1000) * 1000;
+}
+
+function itemName(lead) {
+  const p = productOf(lead);
+  if (!p) return 'produk';
+  return `${p.name}${lead.variant ? ` (${lead.variant})` : ''}`;
+}
+
+function orderSummary(lead) {
+  const disc = lead.discountPercent ? ` (sudah diskon ${lead.discountPercent}%)` : '';
+  return `${itemName(lead)} x${lead.quantity || 1}: ${formatRupiah(finalPrice(lead))}${disc}`;
 }
 
 function callName(lead) {
   return lead.name ? `Kak ${lead.name}` : 'Kak';
 }
 
-function offerText(lead) {
-  const lines = business.packages.map((p) => {
-    const star = p.id === lead.recommendedPackage ? ' ⭐ cocok untuk Kakak' : '';
-    return `${p.id}. ${p.name}: ${formatRupiah(p.price)} (${p.desc})${star}`;
-  });
-  return [
-    `${callName(lead)}, ini pilihan paket kami:`,
-    ...lines,
-    '',
-    'Balas dengan angka paketnya ya (misal: 2).',
-  ].join('\n');
+function productLine(p, i) {
+  const habis = soldOut(p) ? ' (stok habis)' : '';
+  const vars = (p.variants || []).length ? `\n   Pilihan: ${p.variants.map((v) => v.name).join(', ')}` : '';
+  return `${i + 1}. *${p.name}*: ${formatRupiah(p.price)}${habis}${p.desc ? `\n   ${p.desc}` : ''}${vars}`;
 }
+
+// Katalog: kalau produk sedikit dan ada fotonya, kirim foto satu per satu
+// dengan keterangan; sisanya sebagai daftar teks.
+export function catalogReplies(lead) {
+  const list = products();
+  const out = [];
+  const usePhotos = list.length <= MAX_PHOTO_PRODUCTS;
+  const textLines = [];
+  list.forEach((p, i) => {
+    if (usePhotos && p.image) out.push({ image: p.image, caption: productLine(p, i) });
+    else textLines.push(productLine(p, i));
+  });
+  const head = out.length ? '' : `${callName(lead)}, ini produk kami:\n`;
+  out.push(
+    `${head}${textLines.join('\n')}${textLines.length ? '\n\n' : ''}` +
+    'Balas *angka* produk yang Kakak mau (misal: 1), atau sebut namanya ya 😊',
+  );
+  return out;
+}
+
+// ---------- Ongkir ----------
 
 // Cari zona ongkir dari teks alamat
 export function detectZone(text) {
@@ -111,13 +178,6 @@ function shippingList() {
 function totalText(lead) {
   if (lead.shippingFee == null) return '';
   return `Ongkir (${lead.shippingZone}): ${formatRupiah(lead.shippingFee)}\n*Total transfer: ${formatRupiah(finalPrice(lead) + lead.shippingFee)}*`;
-}
-
-function orderSummary(lead) {
-  const p = pkg(lead.selectedPackage);
-  const price = finalPrice(lead);
-  const disc = lead.discountPercent ? ` (sudah diskon ${lead.discountPercent}%)` : '';
-  return `${p.name}: ${formatRupiah(price)}${disc}`;
 }
 
 // Ambil nama dari jawaban seperti "saya budi", "nama aku Siti Aminah"
@@ -144,9 +204,24 @@ function toHandoff(lead, reason, out) {
   );
 }
 
+function greeting() {
+  return `Halo Kak, terima kasih sudah menghubungi ${business.storeName} 😊 Saya ${business.botName}, asisten di sini.`;
+}
+
+// Lead lama (versi paket) dipindah ke alur katalog
+function migrate(lead) {
+  if (lead.stage === STAGE.ASK_NEED) lead.stage = STAGE.OFFER;
+  if (lead.productId === undefined) {
+    lead.productId = products().some((p) => p.id === lead.selectedPackage) ? lead.selectedPackage : null;
+    lead.variant = null;
+  }
+}
+
 export function handleMessage(lead, text, now = Date.now()) {
-  const out = { lead, replies: [], notifyAdmin: [] };
-  const { intents, packageId, quantity } = detectIntents(text);
+  migrate(lead);
+  const out = { lead, replies: [], notifyAdmin: [], unanswered: null, decrementStock: null };
+  const d = detectIntents(text);
+  const { intents, productId } = d;
   const isFirst = lead.stage === STAGE.NEW;
 
   lead.lastInboundAt = now;
@@ -181,27 +256,31 @@ export function handleMessage(lead, text, now = Date.now()) {
     if (name) {
       lead.name = name;
       out.replies.push(`Siap, salam kenal Kak ${name} 🙌`);
-      if (lead.stage === STAGE.OFFER || lead.stage === STAGE.NEGO) {
-        out.replies.push('Silakan balas angka paket yang Kakak pilih ya.');
-      }
+      const next = stagePrompt(lead);
+      if (next) out.replies.push(next);
       return finish(out, now);
     }
   }
 
-  const confused = () => {
+  const confused = (again) => {
     lead.confused += 1;
+    out.unanswered = text;
     if (lead.confused >= MAX_CONFUSED) {
       toHandoff(lead, `Bot tidak paham ${lead.confused}x. Pesan terakhir: "${text}"`, out);
       return true;
     }
+    if (again) out.replies.push(again);
     return false;
   };
 
-  const PRE_PAYMENT = [STAGE.OFFER, STAGE.NEGO, STAGE.ASK_ADDRESS, STAGE.ASK_PROVINCE, STAGE.WAIT_PAYMENT];
+  const PRE_PAYMENT = [
+    STAGE.OFFER, STAGE.ASK_VARIANT, STAGE.ASK_QTY, STAGE.NEGO,
+    STAGE.ASK_ADDRESS, STAGE.ASK_PROVINCE, STAGE.WAIT_PAYMENT,
+  ];
   if (PRE_PAYMENT.includes(lead.stage) && intents.has('cod') && !intents.has('paid')) {
     return persuadeTransfer(lead, text, out, now);
   }
-  if (PRE_PAYMENT.includes(lead.stage) && intents.has('ongkir') && !packageId) {
+  if (PRE_PAYMENT.includes(lead.stage) && intents.has('ongkir') && !productId) {
     lead.confused = 0;
     const info = lead.shippingFee != null
       ? `Ongkir ke ${lead.shippingZone}: ${formatRupiah(lead.shippingFee)} 🙏`
@@ -210,75 +289,104 @@ export function handleMessage(lead, text, now = Date.now()) {
     return finish(out, now);
   }
 
+  // Buku Jawaban (menu Belajar): pertanyaan umum dijawab sesuai isian pemilik toko
+  if (faqAllowed(lead, text, d)) {
+    const faq = matchFaq(text);
+    if (faq) {
+      lead.confused = 0;
+      if (lead.stage === STAGE.NEW || lead.stage === STAGE.LOST) {
+        lead.stage = STAGE.ASK_NAME;
+        out.replies.push(`${greeting()}\n\n${faq.answer}\n\nBoleh tahu nama Kakak siapa?`);
+      } else {
+        const next = stagePrompt(lead);
+        out.replies.push(next ? `${faq.answer}\n\n${next}` : faq.answer);
+      }
+      return finish(out, now);
+    }
+  }
+
   switch (lead.stage) {
     case STAGE.NEW:
     case STAGE.LOST:
     case STAGE.OPTOUT: {
       lead.stage = STAGE.ASK_NAME;
       if (lead.status === STATUS.BATAL) lead.status = STATUS.BARU;
-      out.replies.push(
-        `Halo Kak, terima kasih sudah menghubungi ${business.storeName} 😊 Saya ${business.botName}, asisten di sini.\n` +
-        'Boleh tahu nama Kakak siapa?',
-      );
-      // Pertanyaan harga di pesan pertama tetap dijawab, sambil tanya nama
-      if (isFirst && (intents.has('price') || intents.has('buy'))) {
+      // Pesan pertama yang sudah menyebut produk / tanya harga: langsung dilayani
+      if (isFirst && (productId || intents.has('price') || intents.has('buy') || intents.has('catalog'))) {
         lead.status = STATUS.TERTARIK;
-        lead.recommendedPackage = business.packages[1]?.id || business.packages[0].id;
         lead.stage = STAGE.OFFER;
-        out.replies.pop();
-        out.replies.push(
-          `Halo Kak, terima kasih sudah menghubungi ${business.storeName} 😊 Saya ${business.botName}.`,
-          offerText(lead),
-        );
+        out.replies.push(greeting());
+        if (productId) return chooseProduct(lead, d, out, now);
+        out.replies.push(...catalogReplies(lead));
+        break;
       }
+      out.replies.push(`${greeting()}\nBoleh tahu nama Kakak siapa?`);
       break;
     }
 
     case STAGE.ASK_NAME: {
-      if (intents.has('price') || intents.has('choose') || intents.has('buy')) {
-        // Langsung tanya harga: lewati kualifikasi
-        return handleOfferStage(lead, text, { intents, packageId }, out, now, true);
+      if (productId || intents.has('price') || intents.has('buy') || intents.has('catalog')) {
+        // Langsung tanya harga/produk: lewati tanya nama
+        return handleOffer(lead, text, d, out, now, true);
       }
       lead.name = extractName(text);
-      lead.stage = STAGE.ASK_NEED;
-      lead.confused = 0;
-      out.replies.push(
-        `Salam kenal ${callName(lead)} 🙌\n` +
-        'Produknya untuk dipakai sendiri atau mau dijual lagi? Kira-kira butuh berapa pcs?',
-      );
-      break;
-    }
-
-    case STAGE.ASK_NEED: {
-      lead.need = intents.has('reseller') ? 'jual lagi' : 'pakai sendiri';
-      lead.quantity = quantity;
+      lead.stage = STAGE.OFFER;
       lead.status = STATUS.TERTARIK;
       lead.confused = 0;
-      // TEBAKAN: aturan rekomendasi paket. Sesuaikan dengan produk Anda.
-      const last = business.packages[business.packages.length - 1];
-      if (lead.need === 'jual lagi' || (quantity && quantity >= 5)) lead.recommendedPackage = last.id;
-      else if (quantity === 1) lead.recommendedPackage = business.packages[0].id;
-      else lead.recommendedPackage = business.packages[1]?.id || business.packages[0].id;
-      lead.stage = STAGE.OFFER;
-      out.replies.push(offerText(lead));
+      out.replies.push(`Salam kenal ${callName(lead)} 🙌`, ...catalogReplies(lead));
       break;
     }
 
     case STAGE.OFFER:
-      return handleOfferStage(lead, text, { intents, packageId }, out, now, false);
+      return handleOffer(lead, text, d, out, now, false);
+
+    case STAGE.ASK_VARIANT: {
+      if (intents.has('reject')) return markLost(lead, out, now);
+      const p = productOf(lead);
+      const v = pickVariant(d.norm, availableVariants(p));
+      if (v) {
+        lead.variant = v;
+        if (d.quantity) lead.quantity = d.quantity;
+        lead.confused = 0;
+        return advance(lead, out, now);
+      }
+      // Ganti produk dengan menyebut namanya
+      if (productId && productId !== lead.productId && d.number == null) return chooseProduct(lead, d, out, now);
+      if (intents.has('nego')) return negotiate(lead, text, out, now);
+      const soldVariant = (p?.variants || []).find((x) => new RegExp(`(^|\\s)${normalize(x.name)}(\\s|$)`).test(d.norm));
+      if (soldVariant) {
+        lead.confused = 0;
+        out.replies.push(`Maaf ${callName(lead)}, ${p.name} ${soldVariant.name} sedang habis 🙏\n${stagePrompt(lead)}`);
+        break;
+      }
+      confused(`Maaf ${callName(lead)}, saya belum paham 🙏 ${stagePrompt(lead)}`);
+      break;
+    }
+
+    case STAGE.ASK_QTY: {
+      if (intents.has('reject')) return markLost(lead, out, now);
+      if (productId && productId !== lead.productId && d.number == null) return chooseProduct(lead, d, out, now);
+      const qty = d.quantity ?? d.number ?? (/^\s*(satu|se(buah|biji)?)\s*$/i.test(d.norm) ? 1 : null);
+      if (qty && qty > 0 && qty <= 999) {
+        lead.quantity = qty;
+        lead.confused = 0;
+        return advance(lead, out, now);
+      }
+      if (intents.has('nego')) return negotiate(lead, text, out, now);
+      if (intents.has('yes') || intents.has('buy')) {
+        lead.quantity = 1;
+        return advance(lead, out, now);
+      }
+      confused(`Maaf ${callName(lead)}, mau pesan berapa pcs? Balas angkanya saja ya (misal: 2) 🙏`);
+      break;
+    }
 
     case STAGE.NEGO: {
-      if (packageId) lead.selectedPackage = packageId;
-      if (intents.has('nego') || intents.has('no')) {
-        return negotiate(lead, text, out, now);
-      }
-      if (intents.has('yes') || intents.has('buy') || intents.has('choose')) {
-        return startClosing(lead, out, now);
-      }
+      if (productId && productId !== lead.productId) return chooseProduct(lead, d, out, now);
+      if (intents.has('nego') || intents.has('no')) return negotiate(lead, text, out, now);
+      if (intents.has('yes') || intents.has('buy') || intents.has('choose')) return advance(lead, out, now);
       if (intents.has('reject')) return markLost(lead, out, now);
-      if (!confused()) {
-        out.replies.push(`${callName(lead)}, harga spesial ${orderSummary(withSelected(lead))} masih berlaku. Mau saya proses sekarang? (balas YA)`);
-      }
+      confused(`${callName(lead)}, harga spesial ${orderSummary(lead)} masih berlaku. Mau saya proses sekarang? (balas YA)`);
       break;
     }
 
@@ -286,9 +394,7 @@ export function handleMessage(lead, text, now = Date.now()) {
       if (intents.has('reject')) return markLost(lead, out, now);
       const clean = String(text).trim();
       if (clean.length < 15) {
-        if (!confused()) {
-          out.replies.push('Mohon kirim nama penerima, alamat lengkap (jalan, kecamatan, kota) dan nomor HP ya Kak 🙏');
-        }
+        confused('Mohon kirim nama penerima, alamat lengkap (jalan, kecamatan, kota) dan nomor HP ya Kak 🙏');
         break;
       }
       lead.address = clean;
@@ -307,7 +413,7 @@ export function handleMessage(lead, text, now = Date.now()) {
       if (intents.has('reject')) return markLost(lead, out, now);
       const zone = detectZone(text);
       if (!zone) {
-        if (!confused()) out.replies.push(`Maaf ${callName(lead)}, mohon tulis nama kota atau provinsinya ya (misal: Surabaya, Jawa Timur) 🙏`);
+        confused(`Maaf ${callName(lead)}, mohon tulis nama kota atau provinsinya ya (misal: Surabaya, Jawa Timur) 🙏`);
         break;
       }
       lead.address = `${lead.address} (${String(text).trim()})`;
@@ -321,8 +427,9 @@ export function handleMessage(lead, text, now = Date.now()) {
       if (intents.has('paid')) {
         lead.stage = STAGE.DONE;
         lead.payment = 'transfer';
+        out.decrementStock = stockChange(lead);
         out.replies.push(`Terima kasih ${callName(lead)} 🙏 Bukti transfer kami cek, lalu pesanan langsung diproses. Resi kami kirim di sini ya.`);
-        out.notifyAdmin.push(`💰 KONFIRMASI TRANSFER dari ${lead.phone} (${lead.name || '-'}): "${text}"\nMohon dicek.`);
+        out.notifyAdmin.push(`💰 KONFIRMASI TRANSFER dari ${lead.phone} (${lead.name || '-'}): "${text}"\n${orderSummary(lead)}\nMohon dicek.`);
         break;
       }
       if (intents.has('yes') || intents.has('buy')) {
@@ -330,7 +437,7 @@ export function handleMessage(lead, text, now = Date.now()) {
         out.replies.push(`Siap ${callName(lead)}! Silakan ${business.payment.transferInfo}.\n${orderSummary(lead)}\n${totalText(lead)}\nKirim foto bukti transfernya di sini ya 🙏`);
         break;
       }
-      if (!confused()) out.replies.push(stagePrompt(lead));
+      confused(stagePrompt(lead));
       break;
     }
 
@@ -347,6 +454,23 @@ export function handleMessage(lead, text, now = Date.now()) {
   return finish(out, now);
 }
 
+// Kapan Buku Jawaban boleh menjawab: bukan saat pembeli sedang memilih produk,
+// mengirim angka, membayar, nego, atau menolak. Di tahap isian (nama, alamat)
+// hanya kalau pesannya berupa pertanyaan.
+function faqAllowed(lead, text, d) {
+  if (!(business.faq || []).length) return false;
+  if (d.productId || d.number != null || d.quantity) return false;
+  if (['paid', 'nego', 'reject', 'optout'].some((i) => d.intents.has(i))) return false;
+  const FILL_STAGES = [STAGE.ASK_NAME, STAGE.ASK_ADDRESS, STAGE.ASK_PROVINCE];
+  if (FILL_STAGES.includes(lead.stage) && !String(text).includes('?')) return false;
+  return true;
+}
+
+function stockChange(lead) {
+  if (!lead.productId) return null;
+  return { productId: lead.productId, variant: lead.variant || null, qty: lead.quantity || 1 };
+}
+
 // Alamat dan zona ongkir sudah diketahui: kirim ringkasan + cara bayar
 function afterAddress(lead, zone, out) {
   lead.shippingZone = zone.name;
@@ -355,6 +479,7 @@ function afterAddress(lead, zone, out) {
   if (lead.payment === 'cod') {
     // Sudah sepakat COD sebelumnya
     lead.stage = STAGE.DONE;
+    out.decrementStock = stockChange(lead);
     out.replies.push(
       `Terima kasih ${callName(lead)}! Pesanan COD Kakak:\n${orderSummary(lead)}\n${totalText(lead).replace('Total transfer', 'Total bayar ke kurir')}\nDikirim ke: ${clean}\n\n` +
       `${business.payment.codNote}\nResi kami kirim di sini setelah paket dikirim 🙏`,
@@ -373,10 +498,20 @@ function afterAddress(lead, zone, out) {
 
 // Kalimat untuk melanjutkan tahap yang sedang berjalan
 function stagePrompt(lead) {
+  const p = productOf(lead);
   switch (lead.stage) {
+    case STAGE.ASK_NAME:
+      return 'Boleh tahu nama Kakak siapa?';
     case STAGE.OFFER:
+      return `Mau ambil produk yang mana, ${callName(lead)}? Balas angka produknya (1-${products().length}) ya.`;
+    case STAGE.ASK_VARIANT:
+      return `${p?.name || 'Produk ini'} mau pilihan yang mana, Kak?\n` +
+        availableVariants(p).map((v, i) => `${i + 1}. ${v.name}${v.price != null && v.price !== p.price ? ` (${formatRupiah(v.price)})` : ''}`).join('\n') +
+        '\nBalas angka atau nama pilihannya ya.';
+    case STAGE.ASK_QTY:
+      return `${itemName(lead)} mau pesan berapa pcs, Kak? Balas angkanya ya (misal: 2).`;
     case STAGE.NEGO:
-      return `Mau ambil paket yang mana, ${callName(lead)}? Balas angka paketnya (${business.packages.map((p) => p.id).join('/')}) ya.`;
+      return `${orderSummary(lead)}. Mau saya proses sekarang? (balas YA)`;
     case STAGE.ASK_ADDRESS:
       return 'Silakan kirim nama penerima, alamat lengkap, dan no HP ya Kak 🙏';
     case STAGE.WAIT_PAYMENT:
@@ -423,6 +558,7 @@ function persuadeTransfer(lead, text, out, now) {
   lead.payment = 'cod';
   if (lead.stage === STAGE.WAIT_PAYMENT) {
     lead.stage = STAGE.DONE;
+    out.decrementStock = stockChange(lead);
     out.replies.push(
       `Baik ${callName(lead)}, pesanan kami proses dengan COD ya 🙏\n${orderSummary(lead)}\n` +
       `${totalText(lead).replace('Total transfer', 'Total bayar ke kurir')}\n${pay.codNote}\nResi kami kirim di sini setelah paket dikirim.`,
@@ -434,49 +570,100 @@ function persuadeTransfer(lead, text, out, now) {
   return finish(out, now);
 }
 
-function withSelected(lead) {
-  if (!lead.selectedPackage) lead.selectedPackage = lead.recommendedPackage || business.packages[0].id;
-  return lead;
-}
-
-function handleOfferStage(lead, text, { intents, packageId }, out, now, skippedQualify) {
-  if (packageId) {
-    lead.selectedPackage = packageId;
-    if (intents.has('nego')) return negotiate(lead, text, out, now);
-    return startClosing(lead, out, now);
-  }
-  if (intents.has('nego')) return negotiate(lead, text, out, now);
+// Tahap katalog: pembeli memilih produk, minta katalog, nego, atau menolak
+function handleOffer(lead, text, d, out, now, skippedName) {
+  const { intents, productId } = d;
+  if (productId) return chooseProduct(lead, d, out, now);
   if (intents.has('reject')) return markLost(lead, out, now);
-  if (intents.has('buy') || intents.has('yes')) {
-    if (skippedQualify || !lead.recommendedPackage) {
-      lead.recommendedPackage = lead.recommendedPackage || business.packages[1]?.id || business.packages[0].id;
-    }
-    lead.stage = STAGE.OFFER;
-    lead.status = STATUS.TERTARIK;
-    out.replies.push(offerText(lead));
+  if (intents.has('nego')) return negotiate(lead, text, out, now);
+  if (d.number != null) {
+    lead.confused = 0;
+    out.replies.push(`Maaf ${callName(lead)}, produk nomor ${d.number} tidak ada 🙏 ${stagePrompt(lead)}`);
     return finish(out, now);
   }
-  if (intents.has('price') || skippedQualify) {
+  if (skippedName || intents.has('catalog') || intents.has('price') || intents.has('buy') || intents.has('yes')) {
     lead.stage = STAGE.OFFER;
     lead.status = STATUS.TERTARIK;
-    lead.recommendedPackage = lead.recommendedPackage || business.packages[1]?.id || business.packages[0].id;
-    out.replies.push(offerText(lead));
+    lead.confused = 0;
+    out.replies.push(...catalogReplies(lead));
     return finish(out, now);
   }
   lead.confused += 1;
+  out.unanswered = text;
   if (lead.confused >= MAX_CONFUSED) {
     toHandoff(lead, `Bot tidak paham ${lead.confused}x. Pesan terakhir: "${text}"`, out);
   } else {
     out.replies.push(
-      `Maaf ${callName(lead)}, saya belum paham 🙏 Balas angka paket (${business.packages.map((p) => p.id).join('/')}) ` +
-      'untuk pesan, atau ketik ADMIN untuk bicara dengan admin.',
+      `Maaf ${callName(lead)}, saya belum paham 🙏 Balas angka produk (1-${products().length}) ` +
+      'untuk pesan, ketik KATALOG untuk lihat produk, atau ketik ADMIN untuk bicara dengan admin.',
     );
   }
   return finish(out, now);
 }
 
+// Pembeli menyebut produk (angka, nama, atau kata kunci). Varian dan jumlah di
+// pesan yang sama ikut dibaca: "ransel hitam 2 pcs".
+function chooseProduct(lead, d, out, now) {
+  const p = products().find((x) => x.id === d.productId);
+  lead.status = lead.status === STATUS.NEGO ? STATUS.NEGO : STATUS.TERTARIK;
+  lead.confused = 0;
+  if (soldOut(p)) {
+    lead.stage = STAGE.OFFER;
+    out.replies.push(`Maaf ${callName(lead)}, ${p?.name || 'produk itu'} sedang habis 🙏 Silakan pilih produk lain ya.`);
+    return finish(out, now);
+  }
+  if (lead.productId !== p.id) {
+    lead.variant = null;
+    lead.quantity = null;
+  }
+  lead.productId = p.id;
+  const v = pickVariant(d.norm.replace(/^(?:no|nomor|nmr|produk|paket|pilih|yang)?\s*\d{1,2}$/, ''), availableVariants(p));
+  if (v) lead.variant = v;
+  if (d.quantity) lead.quantity = d.quantity;
+  if (d.intents.has('nego')) return negotiate(lead, '', out, now);
+  return advance(lead, out, now);
+}
+
+// Lanjut ke langkah berikutnya yang belum lengkap: varian -> jumlah -> alamat
+function advance(lead, out, now) {
+  const p = productOf(lead);
+  if (!p) {
+    lead.stage = STAGE.OFFER;
+    out.replies.push(...catalogReplies(lead));
+    return finish(out, now);
+  }
+  const vars = availableVariants(p);
+  if ((p.variants || []).length && !variantOf(p, lead.variant)) {
+    if (vars.length === 1) {
+      lead.variant = vars[0].name;
+    } else {
+      lead.stage = STAGE.ASK_VARIANT;
+      out.replies.push(stagePrompt(lead));
+      return finish(out, now);
+    }
+  }
+  if (!lead.quantity) {
+    lead.stage = STAGE.ASK_QTY;
+    out.replies.push(`Siap, ${itemName(lead)} harganya ${formatRupiah(unitPrice(lead))} per pcs.\n${stagePrompt(lead)}`);
+    return finish(out, now);
+  }
+  const left = stockLeft(p, lead.variant);
+  if (left != null && lead.quantity > left) {
+    lead.quantity = null;
+    lead.stage = STAGE.ASK_QTY;
+    out.replies.push(`Maaf ${callName(lead)}, stok ${itemName(lead)} tinggal ${left} pcs 🙏 Mau ambil ${left} pcs saja? Balas angkanya ya.`);
+    return finish(out, now);
+  }
+  return startClosing(lead, out, now);
+}
+
 function negotiate(lead, text, out, now) {
-  withSelected(lead);
+  if (!productOf(lead)) {
+    lead.stage = STAGE.OFFER;
+    lead.confused = 0;
+    out.replies.push(`Boleh ${callName(lead)}, pilih dulu produknya ya, nanti saya bantu harga terbaiknya 😊\n${stagePrompt(lead)}`);
+    return finish(out, now);
+  }
   lead.status = STATUS.NEGO;
   lead.stage = STAGE.NEGO;
   lead.negoRounds += 1;
@@ -499,7 +686,6 @@ function negotiate(lead, text, out, now) {
 }
 
 function startClosing(lead, out, now) {
-  withSelected(lead);
   lead.status = STATUS.CLOSING;
   lead.stage = STAGE.ASK_ADDRESS;
   lead.confused = 0;
@@ -517,8 +703,13 @@ function markLost(lead, out, now) {
   return finish(out, now);
 }
 
+// Teks dari balasan (foto produk dicatat sebagai "[foto] keterangan")
+export function replyText(r) {
+  return typeof r === 'string' ? r : `[foto] ${r.caption || ''}`;
+}
+
 function finish(out, now) {
-  for (const r of out.replies) out.lead.history.push({ from: 'bot', text: r, at: now });
+  for (const r of out.replies) out.lead.history.push({ from: 'bot', text: replyText(r), at: now });
   if (out.replies.length) out.lead.lastOutboundAt = now;
   return out;
 }

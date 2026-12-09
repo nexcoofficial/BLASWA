@@ -12,7 +12,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import makeWASocket, { DisconnectReason, useMultiFileAuthState, fetchLatestBaileysVersion } from 'baileys';
+import makeWASocket, { DisconnectReason, useMultiFileAuthState, fetchLatestBaileysVersion, generateMessageID } from 'baileys';
 import qrcode from 'qrcode-terminal';
 import QRCode from 'qrcode';
 import { exec } from 'node:child_process';
@@ -22,7 +22,8 @@ import { createJsonStore } from './store/jsonStore.js';
 import { toIncoming, createBaileysSender } from './channels/baileys.js';
 import { isAdminCommand, runAdminCommand } from './engine/admin.js';
 import { business } from './config/business.js';
-import { loadSettings } from './config/settings.js';
+import { loadSettings, decrementStock } from './config/settings.js';
+import { createLearnStore } from './store/learnStore.js';
 import { createDashboard } from './dashboard/server.js';
 import {
   parseList, renderMessage, nextToSend, markSent, randomDelayMs, summary, dayKey,
@@ -41,6 +42,7 @@ const PAIR_NUMBER = (env.WA_NOMOR_BOT || '').replace(/\D/g, '').replace(/^0/, '6
 const FOLLOW_UP_INTERVAL_MS = 5 * 60 * 1000;
 const DASHBOARD_PORT = Number(env.DASHBOARD_PORT || 3000);
 const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
+const PHOTOS_DIR = path.join(DATA_DIR, 'produk');
 
 // Nilai lama dari .env dipakai sebagai bawaan; pengaturan dari halaman menimpanya
 if (env.BLAST_PER_HARI) business.blast.perDay = Number(env.BLAST_PER_HARI);
@@ -56,9 +58,37 @@ const cfg = () => business.blast;
 const store = createJsonStore(path.join(DATA_DIR, 'leads.json'));
 const replyJid = new Map(); // nomor -> jid untuk membalas (penting untuk LID)
 let sock = null;
-const sender = createBaileysSender(() => sock, (n) => replyJid.get(n));
+const learn = createLearnStore(DATA_DIR);
+
+// Pesan yang dikirim bot diberi ID sendiri, supaya bisa dibedakan dari balasan
+// yang admin ketik langsung di HP (yang dicatat sebagai bahan belajar).
+const botSent = new Set();
+function botMessageId() {
+  const id = generateMessageID();
+  botSent.add(id);
+  if (botSent.size > 5000) botSent.delete(botSent.values().next().value);
+  return id;
+}
+const sendMsg = (s, jid, content) => s.sendMessage(jid, content, { messageId: botMessageId() });
+
+const sender = createBaileysSender(
+  () => (sock ? { sendMessage: (jid, content) => sendMsg(sock, jid, content) } : null),
+  (n) => replyJid.get(n),
+  (name) => (/^[a-z0-9_-]{1,80}\.(jpg|jpeg|png|webp)$/i.test(name) ? path.join(PHOTOS_DIR, name) : null),
+);
 const adminNumbers = (env.ADMIN_NUMBERS || '').split(',').map((n) => n.replace(/\D/g, '')).filter(Boolean);
-const bot = createBot({ store, sender, adminNumbers, ignoreServiceWindow: true });
+const bot = createBot({
+  store,
+  sender,
+  adminNumbers,
+  ignoreServiceWindow: true,
+  hooks: {
+    onUnanswered: ({ text, phone, now }) => learn.addUnanswered({ text, phone, now }),
+    onOrderDone: (order) => {
+      if (decrementStock(SETTINGS_FILE, order)) console.log(`Stok dikurangi: produk ${order.productId} ${order.variant || ''} x${order.qty}`);
+    },
+  },
+});
 const seen = new Set();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -115,7 +145,7 @@ async function blastTick() {
     const text = renderMessage(fs.readFileSync(BLAST_MSG, 'utf8'), { name });
     await sock.sendPresenceUpdate('composing', check.jid || jid);
     await sleep(2000 + Math.random() * 3000);
-    await sock.sendMessage(check.jid || jid, { text });
+    await sendMsg(sock, check.jid || jid, { text });
     markSent(log, phone);
     saveLog(log);
     console.log(`Blast terkirim ke ${phone}. ${summary({ list, log, cfg: cfg() })}`);
@@ -216,8 +246,11 @@ async function connect() {
   });
 
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
-    if (type !== 'notify') return;
     for (const raw of messages) {
+      // Pesan pembeli hanya yang baru masuk (notify). Pesan dari nomor bot
+      // sendiri (append/notify) dipakai untuk perintah admin dan bahan belajar.
+      if (type !== 'notify' && !(type === 'append' && raw.key?.fromMe)) continue;
+      if (raw.key?.fromMe && botSent.has(raw.key.id)) continue;
       const msg = await toIncoming(raw, { getPNForLID: (l) => current.signalRepository?.lidMapping?.getPNForLID(l) });
       if (!msg || seen.has(msg.id)) continue;
       seen.add(msg.id);
@@ -232,10 +265,10 @@ async function onMessage(msg, current) {
   const selfChat = msg.fromMe && own.includes(msg.jid.split('@')[0].split(':')[0]);
   const isAdmin = selfChat || (!msg.fromMe && adminNumbers.includes(msg.from));
 
-  if (msg.fromMe && !selfChat) return; // pesan yang dikirim bot/kita sendiri
+  if (msg.fromMe && !selfChat) return learnFromAdmin(msg);
   if (isAdmin && isAdminCommand(msg.text)) {
     const reply = /^\s*#blast\b/i.test(msg.text) ? handleBlastCommand(msg.text) : runAdminCommand(msg.text, store);
-    await current.sendMessage(msg.jid, { text: reply });
+    await sendMsg(current, msg.jid, { text: reply });
     return;
   }
   if (selfChat) return; // catatan pribadi di chat diri sendiri, abaikan
@@ -243,6 +276,23 @@ async function onMessage(msg, current) {
   replyJid.set(msg.from, msg.jid);
   console.log(`Pesan dari ${msg.from}: ${msg.text.slice(0, 60)}`);
   await bot.onIncoming(msg);
+}
+
+// Admin membalas pembeli langsung dari HP (bukan lewat bot). Kalau lead sedang
+// ditangani admin, balasan itu disimpan sebagai usulan jawaban di menu Belajar.
+function learnFromAdmin(msg) {
+  if (msg.text === 'bukti' || /^\s*#/.test(msg.text)) return;
+  const lead = store.get(msg.from);
+  if (!lead) return;
+  lead.history.push({ from: 'admin', text: msg.text, at: msg.now });
+  store.save(lead);
+  if (lead.stage !== 'handoff') return;
+  // Hanya kalau admin sedang menjawab pesan pembeli (bukan pesan lanjutan admin)
+  const prev = lead.history.at(-2);
+  if (prev?.from !== 'customer') return;
+  const question = prev.text;
+  learn.addSuggestion({ question, answer: msg.text, phone: msg.from, now: msg.now });
+  console.log(`Belajar: balasan admin ke ${msg.from} disimpan sebagai usulan jawaban`);
 }
 
 async function logout() {
@@ -258,6 +308,8 @@ console.log(`Lead disimpan di ${path.join(DATA_DIR, 'leads.json')}`);
 const dashboard = createDashboard({
   store,
   settingsFile: SETTINGS_FILE,
+  photosDir: PHOTOS_DIR,
+  learn,
   wa: {
     status: async () => ({
       ...waState,

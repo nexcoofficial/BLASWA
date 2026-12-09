@@ -7,6 +7,7 @@ import { createDashboard } from '../src/dashboard/server.js';
 import { currentSettings, validateSettings, saveSettings, loadSettings } from '../src/config/settings.js';
 import { business } from '../src/config/business.js';
 import { createMemoryStore } from '../src/store/jsonStore.js';
+import { createLearnStore } from '../src/store/learnStore.js';
 import { handleMessage, newLead } from '../src/engine/flow.js';
 
 const original = currentSettings();
@@ -14,8 +15,11 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'blaswa-'));
 
 test('pengaturan: validasi menolak isian salah dengan pesan jelas', () => {
   assert.throws(() => validateSettings({ ...original, storeName: '' }), /Nama toko wajib/);
-  assert.throws(() => validateSettings({ ...original, packages: [] }), /Minimal harus ada 1 paket/);
-  assert.throws(() => validateSettings({ ...original, packages: [{ name: 'A', price: 'abc' }] }), /Harga paket 1/);
+  assert.throws(() => validateSettings({ ...original, products: [] }), /Minimal harus ada 1 produk/);
+  assert.throws(() => validateSettings({ ...original, products: [{ name: 'A', price: 'abc' }] }), /Harga produk 1/);
+  assert.throws(() => validateSettings({ ...original, products: [{ name: 'A', price: 1, image: '../x.jpg' }] }), /Foto produk 1/);
+  const p = validateSettings({ ...original, products: [{ name: 'Kaos', price: '75.000', stock: '', keywords: 'kaos, tshirt', variants: [{ name: 'XL', price: '', stock: '3' }, { name: '' }] }] }).products[0];
+  assert.deepEqual(p, { id: '1', name: 'Kaos', price: 75000, image: '', stock: null, desc: '', variants: [{ name: 'XL', price: null, stock: 3 }], keywords: ['kaos', 'tshirt'] });
   assert.throws(() => validateSettings({ ...original, blast: { ...original.blast, minDelaySec: 200, maxDelaySec: 100 } }), /Jeda minimal/);
 });
 
@@ -35,6 +39,23 @@ test('pengaturan: disimpan, langsung dipakai bot, dan dibaca lagi saat mulai', (
   saveSettings(file, original); // kembalikan untuk tes lain
 });
 
+test('pengaturan lama (paket) diubah jadi produk; stok berkurang setelah pesanan', async () => {
+  const { decrementStock } = await import('../src/config/settings.js');
+  const file = path.join(tmp, 'old.json');
+  const { products, ...rest } = original;
+  fs.writeFileSync(file, JSON.stringify({ ...rest, packages: [{ id: '1', name: 'Paket Hemat', price: 99000, desc: '1 pcs' }] }));
+  assert.equal(loadSettings(file), true);
+  assert.equal(business.products[0].name, 'Paket Hemat');
+  assert.equal(business.packages, undefined);
+
+  saveSettings(file, { ...original, products: [{ name: 'Kaos', price: 75000, stock: 5, variants: [{ name: 'XL', stock: 2 }] }] });
+  decrementStock(file, { productId: '1', variant: 'XL', qty: 2 });
+  assert.equal(business.products[0].stock, 3);
+  assert.equal(business.products[0].variants[0].stock, 0);
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).products[0].stock, 3);
+  saveSettings(file, original);
+});
+
 async function withServer(fn) {
   const store = createMemoryStore();
   store.save({ ...newLead('6281111', 1), name: 'Budi', status: 'nego', history: [{ from: 'customer', text: 'mahal', at: 1 }] });
@@ -43,6 +64,8 @@ async function withServer(fn) {
   const server = createDashboard({
     store,
     settingsFile: path.join(tmp, 's2.json'),
+    photosDir: path.join(tmp, 'produk'),
+    learn: createLearnStore(null),
     wa: { status: async () => ({ connected: true, number: '6280000' }), logout: async () => {} },
     blast: {
       files: () => files, saveFiles: (b) => Object.assign(files, b),
@@ -94,5 +117,27 @@ test('halaman: tolak POST bukan JSON dan host asing', async () => {
       http.get({ host: '127.0.0.1', port, path: '/api/state', headers: { Host: 'evil.example' } }, (res) => resolve(res.statusCode));
     });
     assert.equal(status, 403);
+  });
+});
+
+test('halaman: unggah foto produk, lihat fotonya, dan menu Belajar', async () => {
+  await withServer(async (base) => {
+    const post = (p, b) => fetch(base + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    const up = await (await post('/api/produk/foto', { dataUrl: `data:image/png;base64,${png.toString('base64')}` })).json();
+    assert.match(up.image, /^p[a-z0-9]+\.png$/);
+    const img = await fetch(`${base}/foto/${up.image}`);
+    assert.equal(img.headers.get('content-type'), 'image/png');
+    assert.deepEqual(Buffer.from(await img.arrayBuffer()), png);
+    assert.equal((await fetch(`${base}/foto/..%2Fs2.json`)).status, 404);
+    assert.equal((await post('/api/produk/foto', { dataUrl: 'data:text/html;base64,PGI+' })).status, 400);
+
+    const saved = await (await post('/api/learn/faq', { question: 'bahannya apa?', keywords: '', answer: 'Kanvas Kak' })).json();
+    assert.deepEqual(saved.faq.keywords, ['bahan']);
+    let learn = await (await fetch(base + '/api/learn')).json();
+    assert.equal(learn.faq.length, 1);
+    await post(`/api/learn/faq/${saved.faq.id}/hapus`, {});
+    learn = await (await fetch(base + '/api/learn')).json();
+    assert.equal(learn.faq.length, 0);
   });
 });

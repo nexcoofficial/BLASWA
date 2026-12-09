@@ -1,7 +1,7 @@
 # BLASWA: bot balas WhatsApp sampai closing
 
 Versi pertama bot penjualan WhatsApp. Bot membalas chat pelanggan, menggali
-kebutuhan, menawarkan paket, melayani nego, mengambil data pengiriman sampai
+nama, mengirim katalog produk (foto + harga), menanyakan pilihan dan jumlah, melayani nego, mengambil data pengiriman sampai
 closing, mengirim follow up otomatis, dan mengoper ke admin manusia kapan saja.
 
 Butuh Node.js 20.12 ke atas. Jalur resmi tanpa dependensi; jalur gratis (scan QR) memakai library Baileys (`npm install`).
@@ -10,24 +10,24 @@ Butuh Node.js 20.12 ke atas. Jalur resmi tanpa dependensi; jalur gratis (scan QR
 
 ```
 Pesan pertama ──► SALAM + tanya nama          status: baru
-                  (kalau langsung tanya harga, langsung ke PENAWARAN)
+                  (kalau langsung tanya harga / sebut produk, langsung ke KATALOG)
       │
       ▼
-KUALIFIKASI: pakai sendiri / jual lagi, berapa pcs   status: tertarik
-      │
-      ▼
-PENAWARAN: daftar paket + rekomendasi ⭐
-      │  pilih angka            │ "mahal", "diskon"        │ "ga jadi"
+KATALOG: foto + harga tiap produk, "balas angka"     status: tertarik
+      │  pilih angka / nama     │ "mahal", "diskon"        │ "ga jadi"
       ▼                         ▼                          ▼
-CLOSING ◄── "ya/deal" ── NEGO (diskon bertahap)      BATAL
-status: closing          status: nego
-      │                  lewat batas nego ──► ADMIN
+PILIHAN (warna/ukuran) ──► JUMLAH ──► cek stok       NEGO (diskon bertahap)   BATAL
+      │                                               lewat batas nego ──► ADMIN
       ▼
-Minta nama, alamat, no HP ──► kirim ringkasan + cara bayar ──► notif admin
+CLOSING: minta nama, alamat, no HP ──► ongkir per wilayah + total ──► notif admin
       │
       ▼
-"sudah transfer" / foto bukti ──► notif admin untuk cek ──► SELESAI
+"sudah transfer" / foto bukti ──► notif admin, stok berkurang ──► SELESAI
 ```
+
+Pertanyaan umum (bahan, ukuran, garansi…) dijawab dari **Buku Jawaban** di menu
+Belajar, lalu bot melanjutkan obrolan. Pesan yang tidak dipahami dicatat di
+menu Belajar supaya bisa Anda jawab sekali untuk seterusnya.
 
 Kapan saja:
 - Pelanggan ketik **admin / cs / komplain** → bot diam, admin dapat notifikasi.
@@ -102,9 +102,13 @@ tersambung ke WhatsApp seperti WhatsApp Web.
 Setelah `npm run wa`, browser otomatis membuka **halaman pengaturan** di
 `http://localhost:3000` (hanya bisa dibuka dari laptop itu). Di sana:
 - **Beranda**: status WhatsApp, QR untuk ditautkan, ringkasan lead dan blast.
-- **Toko & Paket**, **Bayar & Ongkir**, **Follow up**: ubah nama toko, paket,
-  harga, rekening, bujukan COD, ongkir per wilayah. Langsung berlaku tanpa restart
+- **Toko**, **Bayar & Ongkir**, **Follow up**: ubah nama toko, nego, rekening,
+  bujukan COD, ongkir per wilayah. Langsung berlaku tanpa restart
   (tersimpan di `data/settings.json`).
+- **Produk**: katalog dengan foto (disimpan di `data/produk/`), harga, keterangan,
+  kata kunci, pilihan warna/ukuran (harga dan stok sendiri boleh), dan stok.
+- **Belajar**: pertanyaan yang belum bisa dijawab bot, usulan dari balasan yang
+  admin ketik langsung di HP, dan Buku Jawaban (`data/faq.json`).
 - **Blast**: isi daftar nomor dan pesan, mulai/hentikan, lihat progres.
 - **Lead**: daftar pembeli, isi chat, ambil alih atau kembalikan ke bot.
 
@@ -129,9 +133,10 @@ dan kirim hanya ke orang yang kenal tokomu.
 ## Yang masih TEBAKAN (wajib disesuaikan)
 
 Semua ada di `src/config/business.js` kecuali disebut lain:
-- Nama toko, nama bot, daftar paket dan harga.
+- Nama toko, nama bot, contoh produk dan harga.
 - Diskon maksimal 10% dalam 2 ronde nego; harga diskon dibulatkan ke ribuan.
-- Aturan rekomendasi paket (jual lagi atau ≥5 pcs → paket reseller; 1 pcs → paket hemat) di `src/engine/flow.js`.
+- Katalog dikirim per foto kalau produk 6 atau kurang (`MAX_PHOTO_PRODUCTS` di `src/engine/flow.js`).
+- Stok berkurang saat pembeli konfirmasi transfer atau pesanan COD (belum menunggu admin cek mutasi).
 - Pembayaran (`payment`): rekening, keuntungan dan bonus transfer, bujukan COD, COD diterima atau tidak.
 - Ongkir per wilayah (`shippingZones`): tarif dan kata kunci kota/provinsi.
 - Jadwal dan isi follow up, nama template `follow_up_1`.
@@ -153,6 +158,8 @@ src/engine/blast.js            aturan blast pelan (kuota, jeda, jam)
 src/wa.js                      jalankan bot jalur gratis + blast (npm run wa)
 src/dashboard/                 halaman pengaturan di browser (localhost:3000)
 src/config/settings.js         simpan/validasi pengaturan dari halaman
+src/engine/learn.js            Buku Jawaban: kata kunci, pencocokan, catat pesan tak terjawab
+src/store/learnStore.js        simpan Buku Jawaban, pesan tak terjawab, usulan admin
 src/store/jsonStore.js     penyimpanan lead (file JSON)
 src/server.js              server webhook + endpoint admin
 src/cli/simulate.js        simulator di terminal

@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+
 // Jalur WA biasa lewat WhatsApp Web (scan QR) memakai library Baileys.
 // GRATIS, tapi TIDAK RESMI: WhatsApp bisa membatasi atau memblokir nomor,
 // terutama kalau dipakai kirim ke banyak nomor. Pakai nomor cadangan.
@@ -47,15 +49,28 @@ export async function toIncoming(msg, { getPNForLID } = {}) {
 
 // sender untuk bot. jidOf(nomor) mengembalikan jid untuk membalas (LID kalau itu
 // yang diberikan WhatsApp), kalau tidak ada dipakai nomor@s.whatsapp.net.
-export function createBaileysSender(getSock, jidOf = () => null) {
-  async function sendText(to, text) {
+// imagePath(nama) mengubah nama file foto produk jadi path lengkap di disk.
+export function createBaileysSender(getSock, jidOf = () => null, imagePath = null) {
+  function target(to) {
     const sock = getSock();
     if (!sock) throw new Error('WhatsApp belum tersambung');
     const digits = String(to).replace(/\D/g, '');
-    await sock.sendMessage(jidOf(digits) || `${digits}@s.whatsapp.net`, { text });
+    return { sock, jid: jidOf(digits) || `${digits}@s.whatsapp.net` };
+  }
+  async function sendText(to, text) {
+    const { sock, jid } = target(to);
+    return sock.sendMessage(jid, { text });
+  }
+  async function sendImage(to, image, caption = '') {
+    if (!imagePath) throw new Error('Folder foto belum diatur');
+    const file = imagePath(image);
+    if (!file || !fs.existsSync(file)) throw new Error(`Foto ${image} tidak ditemukan`);
+    const { sock, jid } = target(to);
+    return sock.sendMessage(jid, { image: fs.readFileSync(file), caption });
   }
   return {
     sendText,
+    sendImage,
     // Jalur ini tidak punya template Meta: kirim teks biasa saja.
     sendTemplate: async () => { throw new Error('Template hanya ada di jalur resmi'); },
   };
