@@ -21,6 +21,7 @@ export function createJsonStore(file = path.resolve('data/leads.json')) {
     get: (phone) => leads[phone] || null,
     save: (lead) => { leads[lead.phone] = lead; persist(); return lead; },
     all: () => Object.values(leads),
+    remove: (phone) => { const had = phone in leads; delete leads[phone]; if (had) persist(); return had; },
   };
 }
 

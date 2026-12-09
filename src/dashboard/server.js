@@ -113,13 +113,17 @@ export function createDashboard(deps) {
           .sort((a, b) => (b.lastInboundAt || b.createdAt || 0) - (a.lastInboundAt || a.createdAt || 0));
         return send(200, leads);
       }
-      const m = p.match(/^\/api\/leads\/(\d{6,20})(?:\/(ambil|bot|kirim|baca|status))?$/);
+      const m = p.match(/^\/api\/leads\/(\d{6,20})(?:\/(ambil|bot|kirim|baca|status|hapus))?$/);
       if (m) {
         const lead = deps.store.get(m[1]);
         if (!lead) return send(404, { error: 'Lead tidak ditemukan' });
         if (req.method === 'GET' && !m[2]) return send(200, lead);
         if (req.method === 'POST' && m[2] === 'status') {
           return send(200, { message: runAdminCommand(`#status ${m[1]} ${String(body.status || '')}`, deps.store) });
+        }
+        if (req.method === 'POST' && m[2] === 'hapus') {
+          deps.store.remove(lead.phone);
+          return send(200, { ok: true });
         }
         if (req.method === 'POST' && m[2] === 'baca') {
           lead.unread = 0;

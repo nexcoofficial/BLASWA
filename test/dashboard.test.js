@@ -177,3 +177,11 @@ test('halaman: inbox, kirim dari dashboard, statistik iklan, tolak simpan dari t
     assert.match((await (await fetch(base + '/api/bookmarklet')).json()).href, /^javascript:/);
   });
 });
+
+test('produk dihapus: ID produk lain tetap, produk baru dapat ID baru', async () => {
+  const { validateSettings } = await import('../src/config/settings.js');
+  const base = JSON.parse(JSON.stringify(business));
+  const prod = (id, name) => ({ id, name, price: 10000, variants: [], keywords: [] });
+  const out = validateSettings({ ...base, products: [prod('2', 'B'), prod('3', 'C'), prod('', 'Baru')] });
+  assert.deepEqual(out.products.map((p) => p.id), ['2', '3', '4']);
+});
