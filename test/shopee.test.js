@@ -47,7 +47,7 @@ test('API ditolak: pakai data pratinjau link; link pendek diikuti', async () => 
 
 test('link pendek ke luar Shopee ditolak, semua gagal memberi pesan jelas', async () => {
   await assert.rejects(readShopee('https://id.shp.ee/x', async () => ({ status: 302, headers: new Map([['location', 'https://evil.com/']]) })), /tidak mengarah ke Shopee/);
-  await assert.rejects(readShopee('https://shopee.co.id/T-i.1.2', async () => html('<html></html>')), /Ambil ke BLASWA/);
+  await assert.rejects(readShopee('https://shopee.co.id/T-i.1.2', async () => html('<html></html>')), /Ambil ke NexcoChat/);
   await assert.rejects(readShopee('https://tokopedia.com/x'), /link produk Shopee/);
   assert.equal(fromMeta('<meta name="og:title" content="">', 'u'), null);
 });

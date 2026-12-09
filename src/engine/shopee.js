@@ -6,7 +6,7 @@
 // 1. API produk Shopee (nama, harga, foto, varian lengkap). Kadang ditolak Shopee.
 // 2. Data pratinjau link (yang dipakai WhatsApp/Facebook untuk preview):
 //    biasanya nama, foto utama, dan deskripsi. Harga/varian diisi manual.
-// Kalau dua-duanya gagal, pemilik toko bisa pakai tombol bookmark "Ambil ke BLASWA".
+// Kalau dua-duanya gagal, pemilik toko bisa pakai tombol bookmark "Ambil ke NexcoChat".
 
 import { cleanDetail, cleanName, cleanVariants, shortDesc } from './describe.js';
 
@@ -128,7 +128,7 @@ export async function readShopee(input, fetchImpl = fetch) {
       notes.push(`preview ${r.status}`);
     } catch (e) { notes.push(`preview ${e.message}`); }
   }
-  const err = new Error('Shopee menolak membaca link ini dari bot. Pakai tombol "Ambil ke BLASWA" (cara cadangan di bawah).');
+  const err = new Error('Shopee menolak membaca link ini dari bot. Pakai tombol "Ambil ke NexcoChat" (cara cadangan di bawah).');
   err.detail = notes.join(', ');
   throw err;
 }
