@@ -30,7 +30,7 @@ test('bot menyebut harga bertingkat dan menghitung total sesuai jumlah', () => {
     assert.match(r.replies[0], /1 pcs Rp89\.000 · 2 pcs Rp159\.000/);
     r = handleMessage(lead, '2');
     assert.equal(lead.stage, STAGE.ASK_ADDRESS);
-    assert.match(r.replies[0], /x2: Rp159\.000/);
+    assert.match(r.replies[0], /Jumlah: 2 pcs\nHarga: Rp159\.000/);
   } finally {
     business.products = saved;
   }

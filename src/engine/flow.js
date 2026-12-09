@@ -155,6 +155,25 @@ function orderSummary(lead) {
   return `${itemName(lead)} x${lead.quantity || 1}: ${formatRupiah(finalPrice(lead))}${disc}`;
 }
 
+// Rincian pesanan yang rapi untuk pembeli (beberapa baris)
+function orderBlock(lead, { cod = false } = {}) {
+  const p = productOf(lead);
+  const qty = lead.quantity || 1;
+  const lines = [`🛍️ *${chatName(p)}*`];
+  if (lead.variant) lines.push(`Pilihan: ${lead.variant}`);
+  lines.push(`Jumlah: ${qty}${lead.variant && PACKAGE.test(lead.variant) ? ' paket' : ' pcs'}`);
+  lines.push(`Harga: ${formatRupiah(finalPrice(lead))}${lead.discountPercent ? ` (sudah diskon ${lead.discountPercent}%)` : ''}`);
+  if (lead.shippingFee != null) {
+    lines.push(`Ongkir ${lead.shippingZone}: ${formatRupiah(lead.shippingFee)}`);
+    lines.push(`*${cod ? 'Total bayar ke kurir' : 'Total transfer'}: ${formatRupiah(finalPrice(lead) + lead.shippingFee)}*`);
+  }
+  return lines.join('\n');
+}
+
+function payBlock() {
+  return `💳 *Pembayaran*\n${business.payment.transferInfo}`;
+}
+
 function callName(lead) {
   return lead.name ? `Kak ${lead.name}` : 'Kak';
 }
@@ -372,7 +391,7 @@ ${next}` : answer);
       if (blastP && !intents.has('reject')) {
         lead.status = STATUS.TERTARIK;
         lead.stage = STAGE.OFFER;
-        out.replies.push(`Terima kasih sudah membalas, ${callName(lead)} 😊`);
+        out.replies.push(`Halo ${callName(lead)}, makasih sudah balas 😊`);
         return chooseProduct(lead, { ...d, productId: productId || blastP.id }, out, now);
       }
       // Pesan pertama yang sudah menyebut produk / tanya harga: langsung dilayani
@@ -538,7 +557,7 @@ ${next}` : answer);
       }
       if (intents.has('yes') || intents.has('buy')) {
         lead.confused = 0;
-        out.replies.push(`Siap ${callName(lead)}! Silakan ${business.payment.transferInfo}.\n${orderSummary(lead)}\n${totalText(lead)}\nKirim foto bukti transfernya di sini ya 🙏`);
+        out.replies.push(`Siap ${callName(lead)} 🙏\n\n${payBlock()}\n${totalText(lead).split('\n').pop()}\n\nKirim foto bukti transfernya di sini ya.`);
         break;
       }
       confused(stagePrompt(lead));
@@ -595,17 +614,16 @@ function afterAddress(lead, zone, out) {
     lead.stage = STAGE.DONE;
     out.decrementStock = stockChange(lead);
     out.replies.push(
-      `Terima kasih ${callName(lead)}! Pesanan COD Kakak:\n${orderSummary(lead)}\n${totalText(lead).replace('Total transfer', 'Total bayar ke kurir')}\nDikirim ke: ${clean}\n\n` +
-      `${business.payment.codNote}\nResi kami kirim di sini setelah paket dikirim 🙏`,
+      `Terima kasih ${callName(lead)} 🙏 Ini rincian pesanan COD Kakak:\n\n${orderBlock(lead, { cod: true })}\n\n📦 *Dikirim ke*\n${clean}\n\n` +
+      `${business.payment.codNote}\nResi kami kirim di sini setelah paket dikirim.`,
     );
     out.notifyAdmin.push(`📦 PESANAN COD ${lead.phone} (${lead.name || '-'})\n${orderSummary(lead)}\n${totalText(lead)}\nAlamat: ${clean}`);
     return;
   }
   lead.stage = STAGE.WAIT_PAYMENT;
   out.replies.push(
-    `Terima kasih ${callName(lead)}! Pesanan Kakak:\n${orderSummary(lead)}\n${totalText(lead)}\nDikirim ke: ${clean}\n\n` +
-    `Pembayaran: ${business.payment.transferInfo}\n` +
-    'Begitu bukti transfer dikirim di sini, pesanan langsung kami proses 🚀',
+    `Terima kasih ${callName(lead)} 🙏 Ini rincian pesanannya:\n\n${orderBlock(lead)}\n\n📦 *Dikirim ke*\n${clean}\n\n${payBlock()}\n\n` +
+    'Kirim foto bukti transfer di sini ya Kak, pesanan langsung kami proses 🚀',
   );
   out.notifyAdmin.push(`🛒 PESANAN BARU ${lead.phone} (${lead.name || '-'})\n${orderSummary(lead)}\n${totalText(lead)}\nAlamat: ${clean}`);
 }
@@ -621,28 +639,28 @@ function stagePrompt(lead) {
     case STAGE.ASK_VARIANT: {
       const two = twoStep(p);
       if (two && !lead.variantPart) {
-        return `${chatName(p)} mau yang mana, Kak?\n${two.first.map((a, i) => `${i + 1}. ${a}`).join('\n')}\nBalas angka atau namanya ya.`;
+        return `Untuk ${chatName(p)} ada ${two.first.length} jenis, Kak:\n${two.first.map((a, i) => `${i + 1}. ${a}`).join('\n')}\n\nMau jenis yang mana? Balas angkanya aja ya 😊`;
       }
       if (two) {
-        return `${lead.variantPart} mau pilih yang mana, Kak?\n${two.secondFor(lead.variantPart).map((b, i) => {
+        return `Oke, ${lead.variantPart} 👍 Mau ambil paket yang mana, Kak?\n${two.secondFor(lead.variantPart).map((b, i) => {
           const v = variantOf(p, `${lead.variantPart} / ${b}`);
           return `${i + 1}. ${b}${v?.price != null && v.price !== p.price ? ` (${formatRupiah(v.price)})` : ''}`;
-        }).join('\n')}\nBalas angka atau namanya ya.`;
+        }).join('\n')}\n\nBalas angkanya aja ya.`;
       }
-      return `${chatName(p)} mau pilihan yang mana, Kak?\n` +
+      return `Untuk ${chatName(p)} ada beberapa pilihan, Kak:\n` +
         availableVariants(p).map((v, i) => `${i + 1}. ${v.name}${v.price != null && v.price !== p.price ? ` (${formatRupiah(v.price)})` : ''}`).join('\n') +
-        '\nBalas angka atau nama pilihannya ya.';
+        '\n\nMau yang mana? Balas angkanya aja ya 😊';
     }
     case STAGE.ASK_QTY: {
       const tiers = tierText(p, lead.variant);
-      return `${itemName(lead)} mau pesan berapa pcs, Kak?${tiers ? `\nHarga: ${tiers}` : ''}\nBalas angkanya ya (misal: 2).`;
+      return `Mau ambil berapa, Kak?${tiers ? `\nHarganya: ${tiers}` : ''}\n\nBalas angkanya aja, misal: 2`;
     }
     case STAGE.NEGO:
       return `${orderSummary(lead)}. Mau saya proses sekarang? (balas YA)`;
     case STAGE.ASK_ADDRESS:
       return 'Silakan kirim nama penerima, alamat lengkap, dan no HP ya Kak 🙏';
     case STAGE.WAIT_PAYMENT:
-      return `Untuk pembayarannya: ${business.payment.transferInfo}.\n${orderSummary(lead)}\n${totalText(lead)}\nKirim foto bukti transfernya di sini ya Kak 🙏`;
+      return `${payBlock()}\n${totalText(lead).split('\n').pop()}\n\nKirim foto bukti transfernya di sini ya Kak 🙏`;
     case STAGE.ASK_PROVINCE:
       return 'Alamatnya di kota/provinsi mana ya Kak? Supaya ongkirnya bisa saya hitungkan.';
     default:
@@ -820,8 +838,8 @@ function startClosing(lead, out, now) {
   lead.stage = STAGE.ASK_ADDRESS;
   lead.confused = 0;
   out.replies.push(
-    `Mantap ${callName(lead)}! ${orderSummary(lead)} 🙌\n` +
-    'Mohon kirim data pengiriman:\nNama penerima:\nAlamat lengkap:\nNo HP:',
+    `Siap ${callName(lead)}, pesanannya:\n\n${orderBlock(lead)}\n\n` +
+    'Untuk pengiriman, mohon balas dengan format ini ya 🙏\nNama penerima:\nAlamat lengkap (jalan, kecamatan, kota):\nNo HP:',
   );
   return finish(out, now);
 }

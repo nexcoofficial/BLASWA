@@ -35,7 +35,7 @@ test('alur lengkap: salam, nama, katalog, varian, jumlah, alamat, bayar', () => 
   assert.equal(lead.quantity, 2);
   assert.equal(lead.status, STATUS.CLOSING);
   assert.equal(lead.stage, STAGE.ASK_ADDRESS);
-  assert.match(r.replies[0], /Tas Ransel Kanvas \(Coklat\) x2: Rp298\.000/);
+  assert.match(r.replies[0], /Tas Ransel Kanvas\*\nPilihan: Coklat\nJumlah: 2 pcs\nHarga: Rp298\.000/);
 
   r = handleMessage(lead, 'Budi, Jl. Melati 5 Kec. Coblong Bandung, 08123456789');
   assert.equal(lead.stage, STAGE.WAIT_PAYMENT);
@@ -60,7 +60,7 @@ test('produk, varian, dan jumlah dalam satu pesan langsung ke alamat', () => {
   assert.equal(lead.productId, '1');
   assert.equal(lead.variant, 'Hitam');
   assert.equal(lead.stage, STAGE.ASK_ADDRESS);
-  assert.match(last.replies[0], /x2: Rp298\.000/);
+  assert.match(last.replies[0], /Jumlah: 2 pcs\nHarga: Rp298\.000/);
 });
 
 test('nego: diskon bertahap lalu handoff ke admin', () => {

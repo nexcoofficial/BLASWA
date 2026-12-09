@@ -66,7 +66,7 @@ test('bot: varian banyak ditanya dua langkah, paket tidak ditanya jumlah, nama p
     lead.blastProductId = '6';
     let out = handleMessage(lead, 'mau kak', 1);
     let text = out.replies.map((r) => (typeof r === 'string' ? r : r.caption)).join('\n');
-    assert.match(text, /Kondom Bergerigi Premium mau yang mana/);
+    assert.match(text, /Untuk Kondom Bergerigi Premium ada 4 jenis/);
     assert.doesNotMatch(text, /10X Lebih Puas/);
     assert.match(text, /4\. HPP Gerigi/);
     out = handleMessage(lead, 'yang bagus yang mana kak?', 2);
