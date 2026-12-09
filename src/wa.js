@@ -27,7 +27,7 @@ import { loadSettings, decrementStock } from './config/settings.js';
 import { createLearnStore } from './store/learnStore.js';
 import { createDashboard } from './dashboard/server.js';
 import {
-  parseList, renderMessage, nextToSend, markSent, randomDelayMs, summary, dayKey, productVars, blastLead,
+  parseList, normalizePhone, renderMessage, nextToSend, markSent, randomDelayMs, summary, dayKey, productVars, blastLead,
 } from './engine/blast.js';
 
 try { process.loadEnvFile('.env'); } catch { /* .env opsional */ }
@@ -137,15 +137,29 @@ async function blastTick() {
     return;
   }
   const { phone, name } = next.contact;
-  const jid = `${phone}@s.whatsapp.net`;
   try {
+    const r = await sendBlastTo(phone, name, log);
+    if (r === 'invalid') {
+      console.log(`Blast: ${phone} tidak punya WhatsApp, dilewati`);
+      blastTimer = setTimeout(blastTick, 5000);
+      return;
+    }
+    console.log(`Blast terkirim ke ${phone}. ${summary({ list, log, cfg: cfg() })}`);
+  } catch (e) {
+    console.error('Blast gagal ke', phone, e.message);
+  }
+  blastTimer = setTimeout(blastTick, randomDelayMs(cfg()));
+}
+
+// Kirim pesan blast ke satu nomor. Mengembalikan 'invalid' kalau nomor tidak punya WhatsApp.
+async function sendBlastTo(phone, name, log) {
+  const jid = `${phone}@s.whatsapp.net`;
+  {
     const [check] = await sock.onWhatsApp(phone);
     if (!check?.exists) {
       log.invalid[phone] = Date.now();
       saveLog(log);
-      console.log(`Blast: ${phone} tidak punya WhatsApp, dilewati`);
-      blastTimer = setTimeout(blastTick, 5000);
-      return;
+      return 'invalid';
     }
     const product = blastProduct();
     const text = renderMessage(fs.readFileSync(BLAST_MSG, 'utf8'), { name, ...productVars(product) });
@@ -168,11 +182,21 @@ async function blastTick() {
     saveLog(log);
     if (check.jid) replyJid.set(phone, check.jid);
     blastLead({ store, phone, name, text, product, withPhoto });
-    console.log(`Blast terkirim ke ${phone}. ${summary({ list, log, cfg: cfg() })}`);
-  } catch (e) {
-    console.error('Blast gagal ke', phone, e.message);
+    return 'ok';
   }
-  blastTimer = setTimeout(blastTick, randomDelayMs(cfg()));
+}
+
+// Tombol "Kirim tes sekarang": langsung kirim ke satu nomor, tanpa menunggu jam kirim
+async function testBlast(rawPhone) {
+  if (!sock) throw new Error('WhatsApp belum tersambung');
+  if (!fs.existsSync(BLAST_MSG) || !fs.readFileSync(BLAST_MSG, 'utf8').trim()) throw new Error('Isi pesan blast masih kosong. Simpan dulu.');
+  const phone = normalizePhone(rawPhone);
+  if (!phone) throw new Error('Nomor tidak valid');
+  const contact = loadList().find((c) => c.phone === phone);
+  const log = loadLog();
+  const r = await sendBlastTo(phone, contact?.name || '', log);
+  if (r === 'invalid') throw new Error(`Nomor ${phone} tidak terdaftar di WhatsApp`);
+  return `Pesan tes terkirim ke ${phone}. Cek di HP nomor itu.`;
 }
 
 // Produk yang ikut dikirim saat blast (null kalau blast teks biasa)
@@ -214,6 +238,7 @@ function blastState() {
     invalid: list.filter((c) => log.invalid?.[c.phone]).length,
     today: log.perDay[dayKey(Date.now())] || 0,
     cfg: cfg(),
+    wait: nextToSend({ list, log, store, cfg: cfg() }).wait || null,
     text: blastStatus(),
   };
 }
@@ -408,7 +433,7 @@ const dashboard = createDashboard({
     }),
     logout,
   },
-  blast: { files: blastFiles, saveFiles: saveBlastFiles, start: startBlast, stop: stopBlast, status: blastState },
+  blast: { files: blastFiles, saveFiles: saveBlastFiles, start: startBlast, stop: stopBlast, status: blastState, test: testBlast },
 });
 dashboard.on('error', (e) => console.error(`Halaman pengaturan gagal jalan di port ${DASHBOARD_PORT}:`, e.message));
 dashboard.listen(DASHBOARD_PORT, '127.0.0.1', () => {

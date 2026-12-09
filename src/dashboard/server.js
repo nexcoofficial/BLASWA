@@ -125,6 +125,10 @@ export function createDashboard(deps) {
         if (req.method === 'POST') { deps.blast.saveFiles(body); return send(200, { ok: true, status: deps.blast.status() }); }
       }
       if (req.method === 'POST' && p === '/api/blast/start') return send(200, { message: deps.blast.start(), status: deps.blast.status() });
+      if (req.method === 'POST' && p === '/api/blast/tes') {
+        if (!deps.blast.test) throw new Error('Kirim tes hanya bisa saat bot jalan');
+        return send(200, { message: await deps.blast.test(body.phone), status: deps.blast.status() });
+      }
       if (req.method === 'POST' && p === '/api/blast/stop') return send(200, { message: deps.blast.stop(), status: deps.blast.status() });
 
       if (req.method === 'GET' && p === '/api/leads') {
