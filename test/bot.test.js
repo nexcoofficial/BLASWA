@@ -116,3 +116,22 @@ test('foto produk dikirim lewat sendImage, kalau gagal jadi teks; hook belajar &
     business.products = saved;
   }
 });
+
+test('sumber pembeli: iklan CTWA dan link berkode, pesan belum dibaca dihitung', async () => {
+  const { business } = await import('../src/config/business.js');
+  const { waLink, sourceLabel } = await import('../src/engine/source.js');
+  business.campaigns = [{ code: 'IG01', name: 'Story IG', text: 'Halo kak, mau info tas' }];
+  try {
+    const { bot, store } = setup();
+    await bot.onIncoming({ from: '628555', text: 'Halo', ad: { title: 'Promo Tas', sourceId: '99' } });
+    assert.equal(sourceLabel(store.get('628555').source), 'Iklan CTWA: Promo Tas');
+    await bot.onIncoming({ from: '628666', text: 'Halo kak, mau info tas (kode: IG01)' });
+    assert.deepEqual(store.get('628666').source, { type: 'link', code: 'IG01', name: 'Story IG' });
+    await bot.onIncoming({ from: '628666', text: 'Rina', media: 'm1.jpg' });
+    assert.equal(store.get('628666').unread, 2);
+    assert.equal(store.get('628666').history.filter((h) => h.from === 'customer').at(-1).media, 'm1.jpg');
+    assert.equal(waLink('0812-3', business.campaigns[0]), 'https://wa.me/628123?text=Halo%20kak%2C%20mau%20info%20tas%20(kode%3A%20IG01)');
+  } finally {
+    business.campaigns = [];
+  }
+});

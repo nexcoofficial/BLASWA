@@ -19,7 +19,14 @@ test('pengaturan: validasi menolak isian salah dengan pesan jelas', () => {
   assert.throws(() => validateSettings({ ...original, products: [{ name: 'A', price: 'abc' }] }), /Harga produk 1/);
   assert.throws(() => validateSettings({ ...original, products: [{ name: 'A', price: 1, image: '../x.jpg' }] }), /Foto produk 1/);
   const p = validateSettings({ ...original, products: [{ name: 'Kaos', price: '75.000', stock: '', keywords: 'kaos, tshirt', variants: [{ name: 'XL', price: '', stock: '3' }, { name: '' }] }] }).products[0];
-  assert.deepEqual(p, { id: '1', name: 'Kaos', price: 75000, image: '', stock: null, desc: '', variants: [{ name: 'XL', price: null, stock: 3 }], keywords: ['kaos', 'tshirt'] });
+  assert.deepEqual(p, {
+    id: '1', name: 'Kaos', price: 75000, cost: null, tiers: [], image: '', stock: null, desc: '',
+    variants: [{ name: 'XL', price: null, cost: null, stock: 3, image: '' }], keywords: ['kaos', 'tshirt'], source: null,
+  });
+  const t = validateSettings({ ...original, products: [{ name: 'Kaos', price: 1, tiers: [{ qty: 2, price: '190.000' }, { qty: 1, price: 120000 }, { qty: 2, price: 5 }] }] }).products[0];
+  assert.equal(t.price, 120000);
+  assert.deepEqual(t.tiers, [{ qty: 1, price: 120000 }, { qty: 2, price: 190000 }]);
+  assert.throws(() => validateSettings({ ...original, campaigns: [{ code: 'a b', name: 'x', text: 'y' }] }), /Kode link 1/);
   assert.throws(() => validateSettings({ ...original, blast: { ...original.blast, minDelaySec: 200, maxDelaySec: 100 } }), /Jeda minimal/);
 });
 
@@ -139,5 +146,34 @@ test('halaman: unggah foto produk, lihat fotonya, dan menu Belajar', async () =>
     await post(`/api/learn/faq/${saved.faq.id}/hapus`, {});
     learn = await (await fetch(base + '/api/learn')).json();
     assert.equal(learn.faq.length, 0);
+  });
+});
+
+test('halaman: inbox, kirim dari dashboard, statistik iklan, tolak simpan dari tab lama', async () => {
+  await withServer(async (base, ctx) => {
+    const post = (p, b) => fetch(base + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+    const inbox = await (await fetch(base + '/api/inbox')).json();
+    assert.equal(inbox[0].phone, '6281111');
+    assert.equal(inbox[0].last.text, 'mahal');
+
+    const noSend = await post('/api/leads/6281111/kirim', { text: 'halo' });
+    assert.equal(noSend.status, 400); // tanpa koneksi WA (deps.inbox) ditolak
+
+    const st = await (await post('/api/leads/6281111/status', { status: 'closing' })).json();
+    assert.match(st.message, /closing/);
+    const iklan = await (await fetch(base + '/api/iklan')).json();
+    assert.equal(iklan.stats[0].label, 'Langsung');
+    assert.equal(iklan.stats[0].closing, 1);
+
+    const s1 = await (await fetch(base + '/api/settings')).json();
+    assert.ok(s1._rev);
+    const ok = await post('/api/settings', { ...s1, storeName: 'Toko A' });
+    assert.equal(ok.status, 200);
+    const stale = await post('/api/settings', { ...s1, storeName: 'Toko B' });
+    assert.equal(stale.status, 409);
+    const { _rev, ...back } = s1;
+    await post('/api/settings', back);
+    assert.equal((await post('/api/produk/foto-url', { url: 'https://evil.example/x.jpg' })).status, 400);
+    assert.match((await (await fetch(base + '/api/bookmarklet')).json()).href, /^javascript:/);
   });
 });

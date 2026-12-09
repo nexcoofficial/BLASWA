@@ -102,11 +102,22 @@ tersambung ke WhatsApp seperti WhatsApp Web.
 Setelah `npm run wa`, browser otomatis membuka **halaman pengaturan** di
 `http://localhost:3000` (hanya bisa dibuka dari laptop itu). Di sana:
 - **Beranda**: status WhatsApp, QR untuk ditautkan, ringkasan lead dan blast.
+- **Inbox**: semua chat pembeli di satu tempat, tanpa buka WA Web. Balas, kirim
+  foto produk, jawaban cepat dari Buku Jawaban, ubah status, ambil alih atau
+  kembalikan ke bot. Foto dari pembeli (mis. bukti transfer) ikut tampil
+  (`data/media/`). Membalas dari Inbox otomatis membuat bot diam untuk pembeli itu.
+- **Iklan & Link**: pembeli dari iklan Click-to-WhatsApp (CTWA) Meta ditandai
+  otomatis dengan nama iklannya; link wa.me berkode untuk tiap promosi; tabel
+  pembeli dan closing per sumber.
 - **Toko**, **Bayar & Ongkir**, **Follow up**: ubah nama toko, nego, rekening,
   bujukan COD, ongkir per wilayah. Langsung berlaku tanpa restart
   (tersimpan di `data/settings.json`).
-- **Produk**: katalog dengan foto (disimpan di `data/produk/`), harga, keterangan,
-  kata kunci, pilihan warna/ukuran (harga dan stok sendiri boleh), dan stok.
+- **Produk**: katalog dengan foto (disimpan di `data/produk/`), harga modal,
+  harga bertingkat (1 pcs, 2 pcs, ...), keterangan, kata kunci, varian, dan stok.
+  **Impor dari Shopee**: seret tombol "Ambil ke BLASWA" ke bookmark bar Chrome,
+  buka halaman produk Shopee, klik tombolnya. Nama, foto, varian, dan harga
+  seller masuk sebagai draf; harga jual dihitung dari **aturan margin**
+  (modal x jumlah + margin, dibulatkan ke atas per Rp1.000) dan bisa diedit.
 - **Belajar**: pertanyaan yang belum bisa dijawab bot, usulan dari balasan yang
   admin ketik langsung di HP, dan Buku Jawaban (`data/faq.json`).
 - **Blast**: isi daftar nomor dan pesan, mulai/hentikan, lihat progres.

@@ -8,14 +8,20 @@ import crypto from 'node:crypto';
 import { currentSettings, saveSettings } from '../config/settings.js';
 import { runAdminCommand } from '../engine/admin.js';
 import { STATUS } from '../engine/flow.js';
+import { sourceKey, sourceLabel, waLink } from '../engine/source.js';
+import { business } from '../config/business.js';
 
 const PAGE = new URL('./index.html', import.meta.url);
+const BOOKMARKLET = new URL('./shopee-bookmarklet.js', import.meta.url);
+// Foto produk hanya boleh diunduh dari server gambar Shopee (bukan alamat sembarang)
+const IMAGE_HOSTS = /(^|\.)(susercontent\.com|shopee\.(co\.id|com|sg|com\.my|ph|vn|co\.th|tw|com\.br))$/i;
+const MEDIA_RE = /^[A-Za-z0-9_-]{1,80}\.jpg$/;
 
 const PHOTO_RE = /^[a-z0-9_-]{1,80}\.(jpg|jpeg|png|webp)$/i;
 const PHOTO_TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
-// deps: { store, settingsFile, photosDir, learn (learnStore),
+// deps: { store, settingsFile, photosDir, mediaDir, learn (learnStore), inbox: { send(phone, payload) },
 //         wa: { status(), logout() }, blast: { files(), saveFiles(), start(), stop(), status() } }
 export function createDashboard(deps) {
   return http.createServer(async (req, res) => {
@@ -44,6 +50,20 @@ export function createDashboard(deps) {
         return send(200, fs.readFileSync(f), PHOTO_TYPES[name.split('.').pop().toLowerCase()]);
       }
 
+      const media = p.match(/^\/media\/([^/]+)$/);
+      if (req.method === 'GET' && media) {
+        const name = decodeURIComponent(media[1]);
+        const f = deps.mediaDir && MEDIA_RE.test(name) ? path.join(deps.mediaDir, name) : null;
+        if (!f || !fs.existsSync(f)) return send(404, { error: 'Foto tidak ada' });
+        return send(200, fs.readFileSync(f), 'image/jpeg');
+      }
+
+      // Kode tombol bookmark "Ambil ke BLASWA" untuk halaman Shopee
+      if (req.method === 'GET' && p === '/api/bookmarklet') {
+        const code = fs.readFileSync(BOOKMARKLET, 'utf8').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
+        return send(200, { href: `javascript:${encodeURIComponent(code)}` });
+      }
+
       let body = {};
       if (req.method === 'POST') {
         if (!String(req.headers['content-type'] || '').includes('application/json')) {
@@ -66,9 +86,17 @@ export function createDashboard(deps) {
         });
       }
 
+      // _rev mencegah tab lama menimpa perubahan yang lebih baru
       if (p === '/api/settings') {
-        if (req.method === 'GET') return send(200, currentSettings());
-        if (req.method === 'POST') return send(200, { ok: true, settings: saveSettings(deps.settingsFile, body) });
+        if (req.method === 'GET') return send(200, { ...currentSettings(), _rev: settingsRev() });
+        if (req.method === 'POST') {
+          if (body._rev && body._rev !== settingsRev()) {
+            return send(409, { error: 'Pengaturan sudah berubah (di tab lain atau karena stok berkurang). Muat ulang halaman (F5) lalu ulangi.' });
+          }
+          const { _rev, ...input } = body;
+          const settings = saveSettings(deps.settingsFile, input);
+          return send(200, { ok: true, settings: { ...settings, _rev: settingsRev() } });
+        }
       }
 
       if (p === '/api/blast') {
@@ -84,11 +112,23 @@ export function createDashboard(deps) {
           .sort((a, b) => (b.lastInboundAt || b.createdAt || 0) - (a.lastInboundAt || a.createdAt || 0));
         return send(200, leads);
       }
-      const m = p.match(/^\/api\/leads\/(\d{6,16})(?:\/(ambil|bot))?$/);
+      const m = p.match(/^\/api\/leads\/(\d{6,20})(?:\/(ambil|bot|kirim|baca|status))?$/);
       if (m) {
         const lead = deps.store.get(m[1]);
         if (!lead) return send(404, { error: 'Lead tidak ditemukan' });
         if (req.method === 'GET' && !m[2]) return send(200, lead);
+        if (req.method === 'POST' && m[2] === 'status') {
+          return send(200, { message: runAdminCommand(`#status ${m[1]} ${String(body.status || '')}`, deps.store) });
+        }
+        if (req.method === 'POST' && m[2] === 'baca') {
+          lead.unread = 0;
+          deps.store.save(lead);
+          return send(200, { ok: true });
+        }
+        if (req.method === 'POST' && m[2] === 'kirim') {
+          if (!deps.inbox) throw new Error('Kirim pesan hanya bisa saat bot jalan');
+          return send(200, { ok: true, entry: await deps.inbox.send(lead.phone, body) });
+        }
         if (req.method === 'POST' && m[2]) return send(200, { message: runAdminCommand(`#${m[2]} ${m[1]}`, deps.store) });
       }
 
@@ -102,6 +142,53 @@ export function createDashboard(deps) {
         fs.mkdirSync(deps.photosDir, { recursive: true });
         fs.writeFileSync(path.join(deps.photosDir, name), buf);
         return send(200, { ok: true, image: name });
+      }
+
+      // Unduh foto produk dari Shopee (dipakai saat impor)
+      if (req.method === 'POST' && p === '/api/produk/foto-url') {
+        let u;
+        try { u = new URL(String(body.url || '')); } catch { throw new Error('Link foto tidak valid'); }
+        if (u.protocol !== 'https:' || !IMAGE_HOSTS.test(u.hostname)) throw new Error('Foto hanya bisa diambil dari Shopee');
+        const r = await fetch(u, { redirect: 'follow', signal: AbortSignal.timeout(20000) });
+        if (!r.ok || !IMAGE_HOSTS.test(new URL(r.url).hostname)) throw new Error('Foto gagal diunduh');
+        const type = String(r.headers.get('content-type') || '');
+        const ext = /png/.test(type) ? 'png' : /webp/.test(type) ? 'webp' : /jpe?g/.test(type) ? 'jpg' : null;
+        if (!ext) throw new Error('File dari link itu bukan foto');
+        const buf = Buffer.from(await r.arrayBuffer());
+        if (buf.length > MAX_PHOTO_BYTES) throw new Error('Foto terlalu besar (maks 5 MB)');
+        const name = `p${Date.now().toString(36)}${crypto.randomBytes(3).toString('hex')}.${ext}`;
+        fs.mkdirSync(deps.photosDir, { recursive: true });
+        fs.writeFileSync(path.join(deps.photosDir, name), buf);
+        return send(200, { ok: true, image: name });
+      }
+
+      // Inbox: daftar percakapan, terbaru di atas
+      if (req.method === 'GET' && p === '/api/inbox') {
+        const list = deps.store.all().map((l) => {
+          const last = l.history.at(-1) || null;
+          return {
+            phone: l.phone, name: l.name, profileName: l.profileName, status: l.status, stage: l.stage,
+            unread: l.unread || 0, source: l.source || null, sourceLabel: sourceLabel(l.source),
+            last: last && { from: last.from, text: last.text, at: last.at, media: last.media || null },
+            at: last?.at || l.createdAt || 0,
+          };
+        }).sort((a, b) => b.at - a.at);
+        return send(200, list);
+      }
+
+      // Iklan & link: jumlah pembeli dan closing per sumber
+      if (req.method === 'GET' && p === '/api/iklan') {
+        const stats = new Map();
+        for (const l of deps.store.all()) {
+          const k = sourceKey(l.source);
+          if (!stats.has(k)) stats.set(k, { key: k, label: sourceLabel(l.source), type: l.source?.type || 'langsung', leads: 0, closing: 0 });
+          const st = stats.get(k);
+          st.leads += 1;
+          if (l.status === 'closing') st.closing += 1;
+        }
+        const number = (await deps.wa.status()).number;
+        const links = (business.campaigns || []).map((c) => ({ ...c, link: number ? waLink(number, c) : null }));
+        return send(200, { number, links, stats: [...stats.values()].sort((a, b) => b.leads - a.leads) });
       }
 
       // Menu Belajar
@@ -127,6 +214,10 @@ export function createDashboard(deps) {
       return send(400, { error: e.message });
     }
   });
+}
+
+function settingsRev() {
+  return crypto.createHash('sha1').update(JSON.stringify(currentSettings())).digest('hex').slice(0, 12);
 }
 
 function readBody(req, limit = 2e6) {

@@ -12,7 +12,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import makeWASocket, { DisconnectReason, useMultiFileAuthState, fetchLatestBaileysVersion, generateMessageID } from 'baileys';
+import makeWASocket, { DisconnectReason, useMultiFileAuthState, fetchLatestBaileysVersion, generateMessageID, downloadMediaMessage } from 'baileys';
 import qrcode from 'qrcode-terminal';
 import QRCode from 'qrcode';
 import { exec } from 'node:child_process';
@@ -21,7 +21,8 @@ import { createBot } from './bot.js';
 import { createJsonStore } from './store/jsonStore.js';
 import { toIncoming, createBaileysSender } from './channels/baileys.js';
 import { isAdminCommand, runAdminCommand } from './engine/admin.js';
-import { business } from './config/business.js';
+import { business, formatRupiah } from './config/business.js';
+import { catalogReplies } from './engine/flow.js';
 import { loadSettings, decrementStock } from './config/settings.js';
 import { createLearnStore } from './store/learnStore.js';
 import { createDashboard } from './dashboard/server.js';
@@ -43,6 +44,7 @@ const FOLLOW_UP_INTERVAL_MS = 5 * 60 * 1000;
 const DASHBOARD_PORT = Number(env.DASHBOARD_PORT || 3000);
 const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
 const PHOTOS_DIR = path.join(DATA_DIR, 'produk');
+const MEDIA_DIR = path.join(DATA_DIR, 'media'); // foto yang dikirim pembeli (mis. bukti transfer)
 
 // Nilai lama dari .env dipakai sebagai bawaan; pengaturan dari halaman menimpanya
 if (env.BLAST_PER_HARI) business.blast.perDay = Number(env.BLAST_PER_HARI);
@@ -254,6 +256,7 @@ async function connect() {
       const msg = await toIncoming(raw, { getPNForLID: (l) => current.signalRepository?.lidMapping?.getPNForLID(l) });
       if (!msg || seen.has(msg.id)) continue;
       seen.add(msg.id);
+      if (msg.hasImage && !msg.fromMe) msg.media = await saveMedia(raw, msg.id);
       if (seen.size > 5000) seen.delete(seen.values().next().value);
       await onMessage(msg, current).catch((e) => console.error('Gagal proses pesan', msg.from, e.message));
     }
@@ -276,6 +279,57 @@ async function onMessage(msg, current) {
   replyJid.set(msg.from, msg.jid);
   console.log(`Pesan dari ${msg.from}: ${msg.text.slice(0, 60)}`);
   await bot.onIncoming(msg);
+}
+
+// Simpan foto dari pembeli supaya bisa dilihat di Inbox
+async function saveMedia(raw, id) {
+  try {
+    const buf = await downloadMediaMessage(raw, 'buffer', {});
+    const name = `${String(id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60) || Date.now()}.jpg`;
+    fs.mkdirSync(MEDIA_DIR, { recursive: true });
+    fs.writeFileSync(path.join(MEDIA_DIR, name), buf);
+    return name;
+  } catch (e) {
+    console.error('Gagal simpan foto pembeli:', e.message);
+    return null;
+  }
+}
+
+// Balasan admin dari Inbox (halaman pengaturan). Bot otomatis diam untuk
+// pembeli ini sampai dikembalikan ke bot. payload: { text } atau { productId }.
+async function adminSend(phone, payload) {
+  const lead = store.get(phone);
+  if (!lead) throw new Error('Pembeli tidak ditemukan');
+  if (!sock) throw new Error('WhatsApp belum tersambung');
+  const now = Date.now();
+  let entry;
+  if (payload.productId) {
+    const i = business.products.findIndex((p) => p.id === String(payload.productId));
+    const p = business.products[i];
+    if (!p) throw new Error('Produk tidak ditemukan');
+    const reply = catalogReplies(lead).find((r) => typeof r === 'object' && r.caption.startsWith(`${i + 1}.`))
+      || { image: p.image, caption: `*${p.name}*\n${formatRupiah(p.price)}${p.desc ? `\n${p.desc}` : ''}` };
+    if (p.image) await sender.sendImage(phone, p.image, reply.caption).catch(() => sender.sendText(phone, reply.caption));
+    else await sender.sendText(phone, reply.caption);
+    entry = { from: 'admin', text: `[foto] ${reply.caption}`, at: now };
+  } else {
+    const text = String(payload.text || '').trim();
+    if (!text) throw new Error('Pesan kosong');
+    if (text.length > 4000) throw new Error('Pesan terlalu panjang');
+    await sender.sendText(phone, text);
+    entry = { from: 'admin', text, at: now };
+    const prev = lead.history.at(-1);
+    if (prev?.from === 'customer') learn.addSuggestion({ question: prev.text, answer: text, phone, now });
+  }
+  lead.history.push(entry);
+  lead.lastOutboundAt = now;
+  lead.unread = 0;
+  if (lead.stage !== 'handoff') {
+    lead.stageBeforeHandoff = lead.stage;
+    lead.stage = 'handoff';
+  }
+  store.save(lead);
+  return entry;
 }
 
 // Admin membalas pembeli langsung dari HP (bukan lewat bot). Kalau lead sedang
@@ -309,7 +363,9 @@ const dashboard = createDashboard({
   store,
   settingsFile: SETTINGS_FILE,
   photosDir: PHOTOS_DIR,
+  mediaDir: MEDIA_DIR,
   learn,
+  inbox: { send: adminSend },
   wa: {
     status: async () => ({
       ...waState,

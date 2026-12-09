@@ -6,296 +6,518 @@
 <title>BLASWA · Pengaturan Bot</title>
 <style>
   :root {
-    --bg: #f5f6f4; --card: #fff; --ink: #1c1f1d; --muted: #6a716c; --line: #e3e6e2;
-    --brand: #128c4a; --brand-soft: #e6f4ec; --warn: #b4540a; --warn-soft: #fdf1e6; --bad: #b42318; --bad-soft: #fdecea;
-    --radius: 12px;
+    --bg: #f4f4f1; --surface: #fff; --sunken: #f8f8f6; --ink: #17181a; --ink-2: #3f4145; --muted: #74767b; --line: #e3e3de; --line-2: #d4d4cd;
+    --accent: #0d7a4a; --accent-ink: #0a5c38; --accent-soft: #e6f2eb;
+    --admin: #e9eef9; --admin-ink: #2b4a8a;
+    --warn: #9a5b06; --warn-soft: #fbf1e1; --bad: #b42318; --bad-soft: #fcebe9;
+    --r: 8px; --side: 224px;
+    font-feature-settings: "tnum" 1, "cv11" 1;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
-  header { background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
-  .bar { max-width: 1000px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-  .logo { font-weight: 700; font-size: 17px; }
-  .logo span { color: var(--brand); }
-  nav { display: flex; gap: 4px; flex-wrap: wrap; }
-  nav button { border: 0; background: none; padding: 8px 12px; border-radius: 8px; font: inherit; color: var(--muted); cursor: pointer; }
-  nav button.on { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
-  .pill { margin-left: auto; font-size: 13px; padding: 4px 10px; border-radius: 99px; background: var(--bad-soft); color: var(--bad); white-space: nowrap; }
-  .pill.ok { background: var(--brand-soft); color: var(--brand); }
-  main { max-width: 1000px; margin: 0 auto; padding: 20px; }
-  section { display: none; } section.on { display: block; }
-  h2 { font-size: 20px; margin: 4px 0 14px; }
-  h3 { font-size: 16px; margin: 0 0 10px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
-  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
-  .stats { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
-  .stat { background: var(--bg); border-radius: 10px; padding: 12px; }
-  .stat b { display: block; font-size: 24px; }
-  .stat small { color: var(--muted); }
-  label { display: block; font-weight: 600; font-size: 14px; margin: 12px 0 4px; }
-  label small { font-weight: 400; color: var(--muted); }
-  input, textarea, select { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); }
-  textarea { min-height: 90px; resize: vertical; }
-  input:focus, textarea:focus { outline: 2px solid var(--brand); outline-offset: -1px; border-color: transparent; }
-  .row { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 8px; }
-  .row > * { flex: 1; }
-  .row .narrow { flex: 0 0 130px; }
-  .row .x { flex: 0 0 auto; }
-  button.btn { border: 0; border-radius: 8px; padding: 9px 16px; font: inherit; font-weight: 600; cursor: pointer; background: var(--brand); color: #fff; }
-  button.btn.ghost { background: var(--bg); color: var(--ink); border: 1px solid var(--line); }
-  button.btn.bad { background: var(--bad); }
-  button.btn:disabled { opacity: .5; cursor: default; }
-  button.x { border: 0; background: none; color: var(--muted); font-size: 20px; cursor: pointer; padding: 4px 8px; }
-  .actions { display: flex; gap: 8px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
-  .msg { font-size: 14px; }
-  .msg.ok { color: var(--brand); } .msg.bad { color: var(--bad); }
-  .note { background: var(--warn-soft); color: var(--warn); border-radius: 10px; padding: 10px 14px; font-size: 14px; margin-bottom: 16px; }
-  .muted { color: var(--muted); font-size: 14px; }
-  .check { display: flex; gap: 8px; align-items: center; font-weight: 400; }
-  .check input { width: auto; }
+  html, body { height: 100%; }
+  body { margin: 0; font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  a { color: var(--accent-ink); }
+  code { font: 12.5px ui-monospace, "Cascadia Mono", Consolas, monospace; background: var(--sunken); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+  [hidden] { display: none !important; }
+
+  /* ---------- Kerangka ---------- */
+  .app { display: grid; grid-template-columns: var(--side) 1fr; height: 100vh; }
+  aside { background: var(--surface); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .brand { padding: 18px 18px 14px; font-weight: 700; letter-spacing: .2px; font-size: 15px; display: flex; align-items: baseline; gap: 6px; }
+  .brand span { color: var(--accent); }
+  .brand small { font-weight: 500; color: var(--muted); font-size: 12px; }
+  .wa { margin: 0 12px 10px; padding: 9px 10px; border: 1px solid var(--line); border-radius: var(--r); font-size: 12.5px; display: flex; gap: 8px; align-items: center; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--bad); flex: none; }
+  .dot.on { background: var(--accent); }
+  .wa b { display: block; font-weight: 600; font-size: 12.5px; }
+  .wa small { color: var(--muted); }
+  nav { overflow: auto; padding: 4px 8px 16px; flex: 1; }
+  .nav-h { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); padding: 14px 10px 4px; }
+  nav button { width: 100%; display: flex; align-items: center; gap: 8px; border: 0; background: none; text-align: left; padding: 7px 10px; border-radius: 6px; cursor: pointer; color: var(--ink-2); }
+  nav button:hover { background: var(--sunken); }
+  nav button.on { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+  nav button .n { margin-left: auto; font-size: 11.5px; min-width: 20px; text-align: center; padding: 0 6px; border-radius: 99px; background: var(--accent); color: #fff; font-weight: 600; }
+  nav button .n.warn { background: var(--warn); }
+  main { min-width: 0; min-height: 0; overflow: auto; }
+  section.page { display: none; padding: 28px 32px 60px; max-width: 1040px; }
+  section.page.on { display: block; }
+  section.page.full { max-width: none; padding: 0; height: 100%; }
+  section.page.full.on { display: flex; }
+
+  .ph { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 18px; }
+  .ph h1 { font-size: 20px; margin: 0; letter-spacing: -.2px; }
+  .ph p { margin: 4px 0 0; color: var(--muted); max-width: 640px; }
+  .ph .right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+
+  .box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 18px 20px; margin-bottom: 14px; }
+  .box > h2 { font-size: 14.5px; margin: 0 0 2px; }
+  .box > .sub { color: var(--muted); margin: 0 0 14px; font-size: 13px; }
+  .grid { display: grid; gap: 12px 16px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  label.f { display: block; font-size: 12.5px; font-weight: 600; color: var(--ink-2); margin: 12px 0 5px; }
+  label.f small { font-weight: 400; color: var(--muted); }
+  .grid label.f { margin-top: 0; }
+  input, textarea, select { width: 100%; padding: 7px 10px; border: 1px solid var(--line-2); border-radius: 6px; background: #fff; }
+  textarea { min-height: 84px; resize: vertical; }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+  input[type=checkbox] { width: auto; accent-color: var(--accent); }
+  .num { text-align: right; }
+
+  .btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line-2); background: var(--surface); padding: 7px 13px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13.5px; white-space: nowrap; color: var(--ink); text-decoration: none; }
+  .btn:hover { background: var(--sunken); }
+  .btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.pri:hover { background: var(--accent-ink); }
+  .btn.bad { color: var(--bad); }
+  .btn.sm { padding: 4px 9px; font-size: 12.5px; font-weight: 500; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .x { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 18px; line-height: 1; padding: 4px 6px; border-radius: 4px; }
+  .x:hover { background: var(--sunken); color: var(--bad); }
+  .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .savebar { position: sticky; bottom: 0; background: linear-gradient(transparent, var(--bg) 30%); padding: 18px 0 4px; display: flex; gap: 12px; align-items: center; }
+  .msg { font-size: 13px; }
+  .msg.ok { color: var(--accent-ink); } .msg.bad { color: var(--bad); }
+  .muted { color: var(--muted); }
+  .small { font-size: 12.5px; }
+  .note { border-left: 3px solid var(--warn); background: var(--warn-soft); color: #5e3a06; padding: 9px 12px; border-radius: 0 6px 6px 0; font-size: 13px; margin-bottom: 14px; }
+  .tag { display: inline-block; padding: 0 7px; border-radius: 4px; font-size: 11.5px; font-weight: 600; background: var(--sunken); color: var(--ink-2); border: 1px solid var(--line); line-height: 18px; white-space: nowrap; }
+  .tag.closing { background: var(--accent-soft); color: var(--accent-ink); border-color: transparent; }
+  .tag.nego { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+  .tag.batal { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+  .tag.ad { background: #f1ecfb; color: #5b3aa6; border-color: transparent; }
+  .tag.admin { background: var(--admin); color: var(--admin-ink); border-color: transparent; }
+
+  table.t { width: 100%; border-collapse: collapse; }
+  .t th, .t td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  .t th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); font-weight: 600; }
+  .t td.num, .t th.num { text-align: right; }
+  .t input { padding: 5px 8px; }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); overflow: hidden; margin-bottom: 14px; }
+  .stat { padding: 14px 16px; border-right: 1px solid var(--line); }
+  .stat:last-child { border-right: 0; }
+  .stat b { display: block; font-size: 22px; font-weight: 650; letter-spacing: -.3px; }
+  .stat small { color: var(--muted); font-size: 12px; }
+  .progress { height: 6px; background: var(--sunken); border-radius: 99px; overflow: hidden; margin: 10px 0; border: 1px solid var(--line); }
+  .progress div { height: 100%; background: var(--accent); }
   .qr { text-align: center; }
-  .qr img { width: 260px; height: 260px; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 10px; }
-  .code { font-size: 32px; font-weight: 700; letter-spacing: 4px; text-align: center; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { color: var(--muted); font-weight: 600; font-size: 13px; }
-  .tag { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 12px; background: var(--bg); }
-  .tag.closing { background: var(--brand-soft); color: var(--brand); }
-  .tag.nego { background: var(--warn-soft); color: var(--warn); }
-  .tag.batal { background: var(--bad-soft); color: var(--bad); }
-  .chat { max-height: 420px; overflow: auto; background: var(--bg); border-radius: 10px; padding: 10px; }
-  .bubble { max-width: 80%; padding: 6px 10px; border-radius: 10px; margin: 4px 0; white-space: pre-wrap; font-size: 14px; }
-  .bubble.customer { background: #fff; }
-  .bubble.bot { background: #dcf5e4; margin-left: auto; }
-  .bubble small { display: block; color: var(--muted); font-size: 11px; }
-  .progress { height: 10px; background: var(--bg); border-radius: 99px; overflow: hidden; margin: 8px 0; }
-  .progress div { height: 100%; background: var(--brand); }
-  dialog { border: 0; border-radius: var(--radius); padding: 0; width: min(640px, 94vw); }
-  dialog::backdrop { background: rgba(0,0,0,.35); }
-  dialog .card { margin: 0; border: 0; }
-  .prod { display: grid; grid-template-columns: 120px 1fr; gap: 16px; background: var(--bg); }
-  .prod .ph { width: 120px; height: 120px; border-radius: 10px; background: #fff center/cover no-repeat; border: 1px dashed var(--line); display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; text-align: center; }
-  .prod .ph.has { border-style: solid; color: transparent; }
-  .prod .phbtn { margin-top: 6px; width: 120px; font-size: 13px; padding: 6px; }
-  .prod .head { display: flex; gap: 8px; align-items: center; }
-  .prod .num { font-weight: 700; color: var(--brand); }
-  .var .row { margin-bottom: 4px; }
-  .badge { background: var(--bad); color: #fff; border-radius: 99px; font-size: 11px; padding: 0 6px; margin-left: 4px; }
-  .bubble.admin { background: #e3ecfb; margin-left: auto; }
-  .item { border-bottom: 1px solid var(--line); padding: 10px 0; color: var(--ink); }
+  .qr img { width: 240px; height: 240px; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 8px; }
+  .code { font: 700 30px ui-monospace, Consolas, monospace; letter-spacing: 4px; text-align: center; margin: 12px 0; }
+
+  /* ---------- Inbox ---------- */
+  .inbox { display: grid; grid-template-columns: 300px 1fr 280px; width: 100%; height: 100%; min-height: 0; }
+  .inbox.nodetail { grid-template-columns: 300px 1fr; }
+  .conv { border-right: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column; min-height: 0; }
+  .conv-h { padding: 14px 14px 10px; border-bottom: 1px solid var(--line); }
+  .conv-h h1 { font-size: 16px; margin: 0 0 10px; }
+  .filters { display: flex; gap: 4px; margin-top: 8px; flex-wrap: wrap; }
+  .filters button { border: 1px solid var(--line); background: none; border-radius: 99px; padding: 2px 10px; font-size: 12px; cursor: pointer; color: var(--ink-2); }
+  .filters button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .conv-list { overflow: auto; flex: 1; }
+  .ci { display: grid; grid-template-columns: 34px 1fr auto; gap: 2px 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .ci:hover { background: var(--sunken); }
+  .ci.on { background: var(--accent-soft); }
+  .av { grid-row: span 2; width: 34px; height: 34px; border-radius: 50%; background: var(--sunken); border: 1px solid var(--line); display: grid; place-items: center; font-weight: 600; color: var(--ink-2); font-size: 13px; }
+  .ci .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ci .tm { font-size: 11.5px; color: var(--muted); }
+  .ci .pv { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ci .ub { background: var(--accent); color: #fff; border-radius: 99px; font-size: 11px; font-weight: 700; min-width: 18px; text-align: center; padding: 0 5px; justify-self: end; }
+  .ci .tags { grid-column: 2 / 4; display: flex; gap: 4px; margin-top: 3px; }
+
+  .chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
+  .chat-h { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--line); min-height: 58px; }
+  .chat-h .who b { display: block; }
+  .chat-h .who small { color: var(--muted); }
+  .chat-h .right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .mode { display: inline-flex; border: 1px solid var(--line-2); border-radius: 6px; overflow: hidden; }
+  .mode button { border: 0; background: none; padding: 5px 10px; cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  .mode button.on.bot { background: var(--accent-soft); color: var(--accent-ink); }
+  .mode button.on.adm { background: var(--admin); color: var(--admin-ink); }
+  .msgs { flex: 1; overflow: auto; padding: 18px 22px; display: flex; flex-direction: column; gap: 4px; }
+  .day { align-self: center; font-size: 11.5px; color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: 99px; padding: 1px 10px; margin: 10px 0; }
+  .b { max-width: min(560px, 78%); padding: 7px 10px 5px; border-radius: 8px; white-space: pre-wrap; word-wrap: break-word; position: relative; }
+  .b.customer { align-self: flex-start; background: var(--surface); border: 1px solid var(--line); }
+  .b.bot { align-self: flex-end; background: var(--accent-soft); }
+  .b.admin { align-self: flex-end; background: var(--admin); }
+  .b .meta { display: block; text-align: right; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+  .b .meta i { font-style: normal; font-weight: 600; margin-right: 6px; }
+  .b img { display: block; max-width: 240px; border-radius: 6px; margin-bottom: 4px; cursor: zoom-in; }
+  .empty { margin: auto; text-align: center; color: var(--muted); max-width: 320px; }
+  .composer { background: var(--surface); border-top: 1px solid var(--line); padding: 10px 14px; }
+  .composer .tools { display: flex; gap: 6px; margin-bottom: 8px; position: relative; }
+  .composer .row { display: flex; gap: 8px; align-items: flex-end; }
+  .composer textarea { min-height: 40px; max-height: 160px; resize: none; }
+  .hint { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+  .pop { position: absolute; bottom: 36px; left: 0; width: 380px; max-height: 340px; overflow: auto; background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r); box-shadow: 0 8px 28px rgba(0,0,0,.12); z-index: 10; padding: 6px; }
+  .pop input { margin-bottom: 6px; }
+  .pop .opt { padding: 7px 8px; border-radius: 6px; cursor: pointer; display: flex; gap: 10px; align-items: center; }
+  .pop .opt:hover { background: var(--sunken); }
+  .pop .opt img, .pop .opt .noimg { width: 40px; height: 40px; border-radius: 6px; object-fit: cover; background: var(--sunken); flex: none; }
+  .pop .opt small { display: block; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 290px; }
+  .detail { border-left: 1px solid var(--line); background: var(--surface); overflow: auto; padding: 16px; }
+  .detail h3 { font-size: 11.5px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin: 18px 0 6px; }
+  .detail h3:first-child { margin-top: 0; }
+  .kv { display: grid; grid-template-columns: 84px 1fr; gap: 4px 8px; font-size: 13px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; word-break: break-word; }
+
+  /* ---------- Produk ---------- */
+  .prod { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); margin-bottom: 10px; }
+  .prod-h { display: grid; grid-template-columns: 52px 1fr auto auto; gap: 12px; align-items: center; padding: 10px 12px; cursor: pointer; }
+  .thumb { width: 52px; height: 52px; border-radius: 6px; background: var(--sunken) center/cover no-repeat; border: 1px solid var(--line); }
+  .prod-h .t1 { font-weight: 600; }
+  .prod-h .t2 { color: var(--muted); font-size: 12.5px; }
+  .prod-b { border-top: 1px solid var(--line); padding: 14px 16px 16px; display: none; }
+  .prod.open .prod-b { display: block; }
+  .prod .chev { color: var(--muted); transition: transform .15s; }
+  .prod.open .chev { transform: rotate(90deg); }
+  .pgrid { display: grid; grid-template-columns: 150px 1fr; gap: 18px; }
+  .photo { width: 150px; height: 150px; border-radius: 8px; border: 1px dashed var(--line-2); background: var(--sunken) center/cover no-repeat; display: grid; place-items: center; color: var(--muted); font-size: 12.5px; text-align: center; }
+  .photo.has { border-style: solid; color: transparent; }
+  .sec { margin-top: 16px; }
+  .sec-h { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .sec-h b { font-size: 12.5px; color: var(--ink-2); }
+  .sec-h small { color: var(--muted); }
+  .sec-h .right { margin-left: auto; display: flex; gap: 6px; }
+  .vimg { width: 30px; height: 30px; border-radius: 4px; background: var(--sunken) center/cover no-repeat; border: 1px solid var(--line); }
+  .imgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; }
+  .imgs label { position: relative; cursor: pointer; }
+  .imgs img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; border: 2px solid transparent; display: block; }
+  .imgs input { position: absolute; top: 6px; left: 6px; }
+  .imgs input:checked + img { border-color: var(--accent); }
+  .bm { display: inline-block; padding: 7px 14px; border-radius: 6px; background: var(--ink); color: #fff; text-decoration: none; font-weight: 600; cursor: grab; }
+  ol.steps { margin: 6px 0 0; padding-left: 20px; }
+  ol.steps li { margin: 3px 0; }
+
+  .item { border-bottom: 1px solid var(--line); padding: 12px 0; }
   .item:last-child { border-bottom: 0; }
   .item .q { font-weight: 600; }
-  .item .acts { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
-  .kw { display: inline-block; background: var(--brand-soft); color: var(--brand); border-radius: 99px; padding: 0 8px; font-size: 12px; margin: 2px 2px 0 0; }
-  @media (max-width: 560px) { .prod { grid-template-columns: 1fr; } }
+  .item .acts { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .kw { display: inline-block; background: var(--accent-soft); color: var(--accent-ink); border-radius: 4px; padding: 0 6px; font-size: 12px; margin: 2px 3px 0 0; }
+
+  dialog { border: 0; border-radius: 10px; padding: 0; width: min(760px, 94vw); box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+  dialog::backdrop { background: rgba(20,20,20,.35); }
+  .dlg-h { display: flex; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+  .dlg-h b { font-size: 15px; }
+  .dlg-h .x { margin-left: auto; }
+  .dlg-b { padding: 4px 18px 16px; max-height: 70vh; overflow: auto; }
+  .dlg-f { display: flex; gap: 8px; align-items: center; padding: 12px 18px; border-top: 1px solid var(--line); background: var(--sunken); border-radius: 0 0 10px 10px; }
+  .dlg-f .right { margin-left: auto; display: flex; gap: 8px; }
+  #lightbox { width: auto; max-width: 92vw; background: none; box-shadow: none; }
+  #lightbox img { max-width: 92vw; max-height: 88vh; border-radius: 8px; display: block; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 9px 16px; border-radius: 8px; font-size: 13.5px; z-index: 50; }
+
+  @media (max-width: 1100px) { .inbox { grid-template-columns: 280px 1fr; } .detail { display: none; } }
+  @media (max-width: 760px) {
+    .app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: auto; min-height: 100vh; }
+    aside { border-right: 0; border-bottom: 1px solid var(--line); }
+    nav { display: flex; overflow-x: auto; padding: 4px 8px 8px; }
+    .nav-h { display: none; }
+    nav button { width: auto; white-space: nowrap; }
+    section.page { padding: 18px 14px 40px; }
+    .inbox { grid-template-columns: 1fr; height: 80vh; }
+    .pgrid { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <div class="bar">
-    <div class="logo">BLAS<span>WA</span></div>
+<div class="app">
+  <aside>
+    <div class="brand"><div>BLAS<span>WA</span></div><small id="storeLabel"></small></div>
+    <div class="wa"><span class="dot" id="waDot"></span><div><b id="waTitle">Memuat…</b><small id="waSub"></small></div></div>
     <nav id="nav">
-      <button data-tab="home" class="on">Beranda</button>
-      <button data-tab="toko">Toko</button>
-      <button data-tab="produk">Produk</button>
-      <button data-tab="bayar">Bayar &amp; Ongkir</button>
-      <button data-tab="followup">Follow up</button>
-      <button data-tab="blast">Blast</button>
-      <button data-tab="leads">Lead</button>
-      <button data-tab="belajar">Belajar<span class="badge" id="learnBadge" hidden></span></button>
+      <button data-p="inbox">Inbox <span class="n" id="nUnread" hidden></span></button>
+      <button data-p="home">Ringkasan</button>
+      <div class="nav-h">Jualan</div>
+      <button data-p="produk">Produk</button>
+      <button data-p="belajar">Belajar <span class="n warn" id="nLearn" hidden></span></button>
+      <button data-p="iklan">Iklan &amp; Link</button>
+      <button data-p="blast">Blast</button>
+      <div class="nav-h">Pengaturan</div>
+      <button data-p="toko">Toko &amp; Nego</button>
+      <button data-p="bayar">Bayar &amp; Ongkir</button>
+      <button data-p="followup">Follow up</button>
     </nav>
-    <span id="waPill" class="pill">Memuat…</span>
+  </aside>
+
+  <main>
+    <!-- ================= INBOX ================= -->
+    <section class="page full" id="inbox">
+      <div class="inbox" id="inboxGrid">
+        <div class="conv">
+          <div class="conv-h">
+            <h1>Inbox</h1>
+            <input id="convSearch" placeholder="Cari nama atau nomor" autocomplete="off">
+            <div class="filters" id="convFilters">
+              <button data-f="" class="on">Semua</button>
+              <button data-f="unread">Belum dibaca</button>
+              <button data-f="admin">Ditangani admin</button>
+              <button data-f="closing">Closing</button>
+              <button data-f="ad">Dari iklan</button>
+            </div>
+          </div>
+          <div class="conv-list" id="convList"></div>
+        </div>
+        <div class="chat">
+          <div class="chat-h" id="chatHead" hidden>
+            <div class="av" id="chAv"></div>
+            <div class="who"><b id="chName"></b><small id="chSub"></small></div>
+            <div class="right">
+              <select id="chStatus" style="width:auto" autocomplete="off" title="Status lead">
+                <option>baru</option><option>tertarik</option><option>nego</option><option>closing</option><option>batal</option>
+              </select>
+              <div class="mode" title="Siapa yang membalas pembeli ini">
+                <button id="mBot" class="bot">Bot</button><button id="mAdm" class="adm">Admin</button>
+              </div>
+            </div>
+          </div>
+          <div class="msgs" id="msgs"><div class="empty"><b>Pilih percakapan</b><br>Pesan pembeli masuk di sini. Bot tetap membalas otomatis sampai Anda mengambil alih atau membalas sendiri.</div></div>
+          <div class="composer" id="composer" hidden>
+            <div class="tools">
+              <button class="btn sm" id="qrBtn">Jawaban cepat</button>
+              <button class="btn sm" id="prodBtn">Kirim produk</button>
+              <div class="pop" id="pop" hidden></div>
+            </div>
+            <div class="row">
+              <textarea id="draft" rows="1" placeholder="Tulis balasan…" autocomplete="off"></textarea>
+              <button class="btn pri" id="sendBtn">Kirim</button>
+            </div>
+            <div class="hint">Enter untuk kirim, Shift+Enter untuk baris baru. Membalas dari sini membuat bot diam untuk pembeli ini.</div>
+          </div>
+        </div>
+        <div class="detail" id="detail"></div>
+      </div>
+    </section>
+
+    <!-- ================= RINGKASAN ================= -->
+    <section class="page" id="home">
+      <div class="ph"><div><h1>Ringkasan</h1><p>Status WhatsApp, lead, dan blast.</p></div></div>
+      <div class="stats" id="leadStats"></div>
+      <div class="grid">
+        <div class="box"><h2>WhatsApp</h2><div id="waBody" class="muted">Memuat…</div></div>
+        <div class="box"><h2>Blast</h2><div id="homeBlast" class="muted">Memuat…</div></div>
+      </div>
+    </section>
+
+    <!-- ================= PRODUK ================= -->
+    <section class="page" id="produk">
+      <div class="ph">
+        <div><h1>Produk</h1><p>Bot mengirim foto dan harga ke pembeli, lalu menanyakan pilihan dan jumlah. Klik produk untuk mengubah.</p></div>
+        <div class="right"><button class="btn" id="addProd">+ Produk manual</button></div>
+      </div>
+
+      <div class="box">
+        <h2>Impor dari Shopee</h2>
+        <p class="sub">Ambil nama, foto, varian, dan harga seller dari halaman produk Shopee. Hasilnya draf yang bisa Anda cek dulu.</p>
+        <div class="grid" style="grid-template-columns: 1fr 1fr; align-items:start">
+          <div>
+            <b class="small">Pasang sekali</b>
+            <ol class="steps small">
+              <li>Tampilkan bookmark bar Chrome: tekan <code>Ctrl+Shift+B</code>.</li>
+              <li>Seret tombol ini ke bookmark bar: <a class="bm" id="bmLink" href="#" onclick="return false">Ambil ke BLASWA</a></li>
+            </ol>
+          </div>
+          <div>
+            <b class="small">Setiap impor</b>
+            <ol class="steps small">
+              <li>Buka halaman produk di shopee.co.id, tunggu sampai selesai dimuat.</li>
+              <li>Klik <b>Ambil ke BLASWA</b> di bookmark bar.</li>
+              <li>Halaman ini terbuka dengan draf produk. Cek, ubah, lalu simpan.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+
+      <div class="box">
+        <h2>Aturan margin</h2>
+        <p class="sub">Dipakai untuk menghitung harga jual otomatis: <b>modal × jumlah + margin</b>, dibulatkan ke atas per Rp1.000. Harga tiap produk tetap bisa diubah manual.</p>
+        <table class="t" style="max-width:560px"><thead><tr><th>Jumlah</th><th class="num">Margin</th><th>Contoh (modal Rp20.000)</th><th></th></tr></thead><tbody id="mRules"></tbody></table>
+        <button class="btn sm" id="addRule" style="margin-top:8px">+ Tingkat</button>
+      </div>
+
+      <div id="products"></div>
+      <div class="savebar"><button class="btn pri save">Simpan produk</button><span class="msg"></span></div>
+    </section>
+
+    <!-- ================= BELAJAR ================= -->
+    <section class="page" id="belajar">
+      <div class="ph">
+        <div><h1>Belajar</h1><p>Bot belajar dari jawaban Anda, tanpa AI berbayar. Tulis jawaban sekali, berikutnya bot menjawab sendiri.</p></div>
+        <div class="right"><button class="btn pri" id="addFaq">+ Tulis jawaban</button></div>
+      </div>
+      <div class="box"><h2>Belum bisa dijawab bot</h2><p class="sub">Pesan pembeli yang tidak dipahami bot. Yang paling sering muncul di atas.</p><div id="unansweredList" class="muted">Memuat…</div></div>
+      <div class="box"><h2>Usulan dari balasan Anda</h2><p class="sub">Balasan yang Anda kirim ke pembeli (dari Inbox atau HP). Simpan yang cocok untuk dipakai bot.</p><div id="suggestList" class="muted">Memuat…</div></div>
+      <div class="box"><h2>Buku Jawaban</h2><p class="sub">Bot menjawab kalau pesan pembeli mengandung kata kunci, lalu melanjutkan obrolan.</p><div id="faqList" class="muted">Memuat…</div></div>
+    </section>
+
+    <!-- ================= IKLAN ================= -->
+    <section class="page" id="iklan">
+      <div class="ph"><div><h1>Iklan &amp; Link</h1><p>Lihat dari mana pembeli datang dan mana yang menghasilkan closing.</p></div></div>
+      <div class="box">
+        <h2>Hasil per sumber</h2>
+        <p class="sub">Pembeli dari iklan Click-to-WhatsApp (Facebook/Instagram) ditandai otomatis dengan nama iklannya. Pembeli dari link di bawah ditandai kodenya.</p>
+        <table class="t"><thead><tr><th>Sumber</th><th class="num">Pembeli</th><th class="num">Closing</th><th class="num">Konversi</th></tr></thead><tbody id="srcRows"></tbody></table>
+      </div>
+      <div class="box">
+        <h2>Link wa.me untuk iklan</h2>
+        <p class="sub">Buat satu link per iklan atau tempat promosi (bio IG, TikTok, iklan CTWA dengan pesan awal). Pesan awalnya berisi kode supaya pembeli bisa dilacak.</p>
+        <table class="t"><thead><tr><th style="width:110px">Kode</th><th style="width:200px">Nama</th><th>Pesan awal pembeli</th><th></th></tr></thead><tbody id="camps"></tbody></table>
+        <button class="btn sm" id="addCamp" style="margin-top:8px">+ Link</button>
+      </div>
+      <div class="savebar"><button class="btn pri save">Simpan link</button><span class="msg"></span></div>
+    </section>
+
+    <!-- ================= BLAST ================= -->
+    <section class="page" id="blast">
+      <div class="ph"><div><h1>Blast</h1><p>Kirim pesan ke daftar nomor pelan-pelan. Yang membalas langsung dilayani bot.</p></div></div>
+      <div class="note">Jalur gratis ini tidak resmi: nomor bisa diblokir WhatsApp. Pakai nomor cadangan, kirim ke orang yang kenal toko Anda, dan mulai pelan (20–30 per hari untuk nomor baru).</div>
+      <div class="box">
+        <div id="blastState" class="muted">Memuat…</div>
+        <div class="bar" style="margin-top:10px">
+          <button class="btn pri" id="blastStart">Mulai / lanjutkan</button>
+          <button class="btn bad" id="blastStop">Hentikan</button>
+          <span class="msg" id="blastMsg"></span>
+        </div>
+      </div>
+      <div class="grid" style="grid-template-columns:1fr 1fr">
+        <div class="box">
+          <h2>Daftar nomor</h2>
+          <p class="sub">Satu per baris. Boleh tambah nama setelah koma: <code>081234567890,Budi</code></p>
+          <textarea id="blastList" style="min-height:240px" placeholder="081234567890,Budi&#10;6285711112222,Sari" autocomplete="off"></textarea>
+          <p class="muted small" id="blastCount"></p>
+        </div>
+        <div class="box">
+          <h2>Isi pesan</h2>
+          <p class="sub"><code>{nama}</code> diganti nama dari daftar. <code>{Halo|Hai}</code> dipilih acak.</p>
+          <textarea id="blastMessage" style="min-height:150px" autocomplete="off"></textarea>
+          <label class="f">Contoh hasil</label>
+          <div class="b bot" id="blastPreview" style="max-width:100%"></div>
+        </div>
+      </div>
+      <div class="box">
+        <h2>Pengaman</h2>
+        <div class="grid">
+          <div><label class="f">Maksimal per hari</label><input id="perDay" type="number" min="1" autocomplete="off"></div>
+          <div><label class="f">Jeda minimal (detik)</label><input id="minDelaySec" type="number" min="5" autocomplete="off"></div>
+          <div><label class="f">Jeda maksimal (detik)</label><input id="maxDelaySec" type="number" min="5" autocomplete="off"></div>
+          <div><label class="f">Kirim mulai jam</label><input id="startHour" type="number" min="0" max="23" autocomplete="off"></div>
+          <div><label class="f">Sampai jam</label><input id="endHour" type="number" min="1" max="24" autocomplete="off"></div>
+        </div>
+      </div>
+      <div class="savebar"><button class="btn pri" id="blastSave">Simpan daftar, pesan &amp; pengaman</button><span class="msg" id="blastSaveMsg"></span></div>
+    </section>
+
+    <!-- ================= TOKO ================= -->
+    <section class="page" id="toko">
+      <div class="ph"><div><h1>Toko &amp; Nego</h1><p>Nama yang dipakai bot dan batas diskon saat pembeli menawar.</p></div></div>
+      <div class="box">
+        <div class="grid">
+          <div><label class="f">Nama toko</label><input id="storeName" autocomplete="off"></div>
+          <div><label class="f">Nama asisten bot</label><input id="botName" autocomplete="off"></div>
+        </div>
+      </div>
+      <div class="box">
+        <h2>Nego</h2>
+        <div class="grid">
+          <div><label class="f">Diskon maksimal (%) <small>batas harga terendah</small></label><input id="maxDiscountPercent" type="number" min="0" max="90" autocomplete="off"></div>
+          <div><label class="f">Berapa kali bot boleh nego <small>lebih dari ini dioper ke admin</small></label><input id="maxNegoRounds" type="number" min="1" max="5" autocomplete="off"></div>
+        </div>
+      </div>
+      <div class="savebar"><button class="btn pri save">Simpan</button><span class="msg"></span></div>
+    </section>
+
+    <!-- ================= BAYAR ================= -->
+    <section class="page" id="bayar">
+      <div class="ph"><div><h1>Bayar &amp; Ongkir</h1><p>Bot menawarkan transfer. Kalau pembeli minta COD, bot membujuk dengan keuntungan di bawah.</p></div></div>
+      <div class="note">Tulis hanya keuntungan yang benar-benar Anda berikan. Janji palsu bikin komplain dan nomor dilaporkan.</div>
+      <div class="box">
+        <h2>Transfer</h2>
+        <label class="f">Info rekening</label><input id="transferInfo" placeholder="Transfer BCA 1234567890 a.n. Nama Toko" autocomplete="off">
+        <label class="f">Keuntungan kalau transfer <small>satu per baris</small></label><textarea id="transferPerks" autocomplete="off"></textarea>
+        <label class="f">Bonus khusus transfer <small>ditawarkan di bujukan kedua, kosongkan kalau tidak ada</small></label><input id="transferBonus" autocomplete="off">
+      </div>
+      <div class="box">
+        <h2>COD</h2>
+        <label class="f" style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="codAllowed"> Kalau pembeli tetap minta COD setelah dibujuk, terima COD (tidak dicentang: dioper ke admin)</label>
+        <div class="grid">
+          <div><label class="f">Jumlah bujukan</label><select id="codPersuasionRounds" autocomplete="off"><option value="0">0 (langsung terima/oper)</option><option value="1">1 kali</option><option value="2">2 kali</option></select></div>
+          <div><label class="f">Catatan saat COD diterima</label><input id="codNote" autocomplete="off"></div>
+        </div>
+      </div>
+      <div class="box">
+        <h2>Ongkir per wilayah</h2>
+        <p class="sub">Bot mencari nama kota/provinsi di alamat pembeli. Zona pertama yang cocok dipakai.</p>
+        <div id="zones"></div>
+        <button class="btn sm" id="addZone">+ Zona</button>
+      </div>
+      <div class="savebar"><button class="btn pri save">Simpan</button><span class="msg"></span></div>
+    </section>
+
+    <!-- ================= FOLLOW UP ================= -->
+    <section class="page" id="followup">
+      <div class="ph"><div><h1>Follow up</h1><p>Dikirim ke pembeli yang berhenti membalas. <code>{name}</code> = nama pembeli, <code>{package}</code> = produk yang dipilih.</p></div></div>
+      <div class="box">
+        <table class="t"><thead><tr><th style="width:110px">Setelah (jam)</th><th>Pesan</th><th></th></tr></thead><tbody id="followUps"></tbody></table>
+        <button class="btn sm" id="addFu" style="margin-top:8px">+ Follow up</button>
+        <label class="f">Pengingat untuk yang sudah kirim alamat tapi belum bayar</label><textarea id="paymentReminder" autocomplete="off"></textarea>
+      </div>
+      <div class="savebar"><button class="btn pri save">Simpan</button><span class="msg"></span></div>
+    </section>
+  </main>
+</div>
+
+<!-- Draf impor Shopee -->
+<dialog id="impDlg">
+  <div class="dlg-h"><b>Draf produk dari Shopee</b><button class="x" onclick="impDlg.close()">×</button></div>
+  <div class="dlg-b">
+    <label class="f">Nama produk</label><input id="impName" autocomplete="off">
+    <div class="grid" style="grid-template-columns: 1fr 1fr">
+      <div><label class="f">Harga modal (dari seller) <small id="impRange"></small></label><input id="impCost" type="number" min="0" autocomplete="off"></div>
+      <div><label class="f">Kata kunci <small>sebutan pembeli, pisahkan koma</small></label><input id="impKw" autocomplete="off"></div>
+    </div>
+    <label class="f">Keterangan singkat <small>dikirim di bawah foto, ringkas saja</small></label><textarea id="impDesc" style="min-height:70px" autocomplete="off"></textarea>
+    <label class="f">Foto utama <small>pilih satu</small></label>
+    <div class="imgs" id="impImgs"></div>
+    <div class="sec"><div class="sec-h"><b>Varian</b><small>harga jual dihitung dari modal varian + margin 1 pcs</small></div>
+      <table class="t"><thead><tr><th style="width:36px"></th><th>Nama</th><th class="num" style="width:120px">Modal</th><th class="num" style="width:130px">Harga jual</th><th style="width:30px"></th></tr></thead><tbody id="impVars"></tbody></table>
+    </div>
+    <div class="sec"><div class="sec-h"><b>Harga bertingkat</b><small>dari aturan margin, bisa diubah</small></div>
+      <table class="t" style="max-width:420px"><thead><tr><th>Jumlah</th><th class="num">Harga total</th><th class="num">Per pcs</th></tr></thead><tbody id="impTiers"></tbody></table>
+    </div>
+    <p class="muted small">Sumber: <a id="impUrl" target="_blank" rel="noopener"></a></p>
   </div>
-</header>
+  <div class="dlg-f"><span class="msg" id="impMsg"></span><div class="right"><button class="btn" onclick="impDlg.close()">Batal</button><button class="btn pri" id="impSave">Simpan jadi produk</button></div></div>
+</dialog>
 
-<main>
-  <!-- BERANDA -->
-  <section id="home" class="on">
-    <div class="grid">
-      <div class="card" id="waCard">
-        <h3>WhatsApp</h3>
-        <div id="waBody" class="muted">Memuat…</div>
-      </div>
-      <div class="card">
-        <h3>Lead</h3>
-        <div class="stats" id="leadStats"></div>
-        <p class="muted" id="handoffInfo"></p>
-      </div>
-    </div>
-    <div class="card">
-      <h3>Blast</h3>
-      <div id="homeBlast" class="muted">Memuat…</div>
-    </div>
-  </section>
-
-  <!-- TOKO -->
-  <section id="toko">
-    <h2>Toko</h2>
-    <div class="card">
-      <div class="grid">
-        <div><label>Nama toko</label><input autocomplete="off" id="storeName"></div>
-        <div><label>Nama asisten bot</label><input autocomplete="off" id="botName"></div>
-      </div>
-    </div>
-    <div class="card">
-      <h3>Nego</h3>
-      <div class="grid">
-        <div><label>Diskon maksimal (%) <small>batas bawah harga saat pembeli menawar</small></label><input autocomplete="off" id="maxDiscountPercent" type="number" min="0" max="90"></div>
-        <div><label>Berapa kali bot boleh nego <small>lebih dari ini dioper ke admin</small></label><input autocomplete="off" id="maxNegoRounds" type="number" min="1" max="5"></div>
-      </div>
-    </div>
-    <div class="actions"><button class="btn save">Simpan pengaturan</button><span class="msg"></span></div>
-  </section>
-
-  <!-- PRODUK -->
-  <section id="produk">
-    <h2>Produk</h2>
-    <div class="card">
-      <p class="muted" style="margin:0">Bot mengirim foto + harga ke pembeli. Pembeli memilih dengan membalas <b>angka</b> urutan produk, atau menyebut nama / kata kuncinya.
-      Kalau ada pilihan (warna/ukuran), bot menanyakannya, lalu jumlah. Stok kosong = tidak dihitung; kalau diisi, stok berkurang otomatis saat pesanan lunas/COD dan bot menolak kalau habis.
-      Produk 6 atau kurang dikirim satu per satu dengan foto; lebih dari itu dikirim sebagai daftar teks.</p>
-    </div>
-    <div id="products"></div>
-    <button class="btn ghost" id="addProd">+ Tambah produk</button>
-    <div class="actions"><button class="btn save">Simpan produk</button><span class="msg"></span></div>
-  </section>
-
-  <!-- BAYAR -->
-  <section id="bayar">
-    <h2>Pembayaran &amp; Ongkir</h2>
-    <div class="note">Bot hanya menawarkan transfer. Kalau pembeli minta COD, bot membujuk memakai keuntungan di bawah. Tulis hanya yang benar-benar Anda berikan: janji palsu bikin komplain dan nomor dilaporkan.</div>
-    <div class="card">
-      <h3>Transfer</h3>
-      <label>Info rekening</label><input autocomplete="off" id="transferInfo" placeholder="Transfer BCA 1234567890 a.n. Nama Toko">
-      <label>Keuntungan kalau transfer <small>satu per baris</small></label><textarea autocomplete="off" id="transferPerks"></textarea>
-      <label>Bonus khusus transfer <small>ditawarkan di bujukan kedua, kosongkan kalau tidak ada</small></label><input autocomplete="off" id="transferBonus">
-    </div>
-    <div class="card">
-      <h3>COD</h3>
-      <label class="check"><input autocomplete="off" type="checkbox" id="codAllowed"> Kalau pembeli tetap minta COD setelah dibujuk, terima COD (kalau tidak dicentang: dioper ke admin)</label>
-      <label>Jumlah bujukan sebelum menyerah</label>
-      <select autocomplete="off" id="codPersuasionRounds"><option value="0">0 (langsung terima/oper)</option><option value="1">1 kali</option><option value="2">2 kali</option></select>
-      <label>Catatan saat COD diterima</label><input autocomplete="off" id="codNote">
-    </div>
-    <div class="card">
-      <h3>Ongkir per wilayah</h3>
-      <p class="muted">Bot mencari nama kota/provinsi di alamat pembeli. Zona pertama yang cocok dipakai. Kalau tidak ada yang cocok, bot menanyakan kota/provinsinya.</p>
-      <div id="zones"></div>
-      <button class="btn ghost" id="addZone">+ Tambah zona</button>
-    </div>
-    <div class="actions"><button class="btn save">Simpan pengaturan</button><span class="msg"></span></div>
-  </section>
-
-  <!-- FOLLOW UP -->
-  <section id="followup">
-    <h2>Follow up otomatis</h2>
-    <div class="card">
-      <p class="muted">Dikirim ke pembeli yang berhenti membalas. Jeda dihitung dari pesan terakhir pembeli. <code>{name}</code> = nama pembeli, <code>{package}</code> = nama produk yang dipilih.</p>
-      <div id="followUps"></div>
-      <button class="btn ghost" id="addFu">+ Tambah follow up</button>
-      <label>Pengingat untuk yang sudah kirim alamat tapi belum bayar</label><textarea autocomplete="off" id="paymentReminder"></textarea>
-    </div>
-    <div class="actions"><button class="btn save">Simpan pengaturan</button><span class="msg"></span></div>
-  </section>
-
-  <!-- BLAST -->
-  <section id="blast">
-    <h2>Blast</h2>
-    <div class="note">Jalur gratis ini tidak resmi: nomor bisa diblokir WhatsApp. Pakai nomor cadangan, kirim ke orang yang kenal toko Anda, dan mulai pelan (20–30 per hari untuk nomor baru).</div>
-    <div class="card">
-      <div id="blastState" class="muted">Memuat…</div>
-      <div class="actions">
-        <button class="btn" id="blastStart">▶ Mulai / lanjutkan blast</button>
-        <button class="btn bad" id="blastStop">■ Hentikan</button>
-        <span class="msg" id="blastMsg"></span>
-      </div>
-    </div>
-    <div class="grid">
-      <div class="card">
-        <h3>Daftar nomor</h3>
-        <p class="muted">Satu per baris. Boleh tambah nama setelah koma: <code>081234567890,Budi</code></p>
-        <textarea autocomplete="off" id="blastList" style="min-height:240px" placeholder="081234567890,Budi&#10;6285711112222,Sari"></textarea>
-        <p class="muted" id="blastCount"></p>
-      </div>
-      <div class="card">
-        <h3>Isi pesan</h3>
-        <p class="muted"><code>{nama}</code> diganti nama dari daftar. <code>{Halo|Hai|Permisi}</code> dipilih acak supaya pesan tidak kembar.</p>
-        <textarea autocomplete="off" id="blastMessage" style="min-height:160px"></textarea>
-        <label>Contoh hasil</label>
-        <div class="bubble bot" id="blastPreview" style="max-width:100%"></div>
-      </div>
-    </div>
-    <div class="card">
-      <h3>Pengaman</h3>
-      <div class="grid">
-        <div><label>Maksimal per hari</label><input autocomplete="off" id="perDay" type="number" min="1"></div>
-        <div><label>Jeda minimal (detik)</label><input autocomplete="off" id="minDelaySec" type="number" min="5"></div>
-        <div><label>Jeda maksimal (detik)</label><input autocomplete="off" id="maxDelaySec" type="number" min="5"></div>
-        <div><label>Kirim mulai jam</label><input autocomplete="off" id="startHour" type="number" min="0" max="23"></div>
-        <div><label>Sampai jam</label><input autocomplete="off" id="endHour" type="number" min="1" max="24"></div>
-      </div>
-    </div>
-    <div class="actions"><button class="btn" id="blastSave">Simpan daftar, pesan &amp; pengaman</button><span class="msg" id="blastSaveMsg"></span></div>
-  </section>
-
-  <!-- LEAD -->
-  <section id="leads">
-    <h2>Lead</h2>
-    <div class="card">
-      <div class="row" style="margin-bottom:12px">
-        <select autocomplete="off" id="leadFilter" class="narrow"><option value="">Semua status</option><option>baru</option><option>tertarik</option><option>nego</option><option>closing</option><option>batal</option></select>
-        <input autocomplete="off" id="leadSearch" placeholder="Cari nomor atau nama…">
-      </div>
-      <div style="overflow-x:auto"><table><thead><tr><th>Nomor</th><th>Nama</th><th>Status</th><th>Pesan terakhir</th><th></th></tr></thead><tbody id="leadRows"></tbody></table></div>
-    </div>
-  </section>
-  <!-- BELAJAR -->
-  <section id="belajar">
-    <h2>Belajar</h2>
-    <div class="card">
-      <p class="muted" style="margin:0">Bot belajar dari Anda, tanpa AI berbayar. <b>Buku Jawaban</b> dipakai bot untuk menjawab pertanyaan umum (bahan, ukuran, garansi, jam kirim…).
-      Pertanyaan yang belum bisa dijawab bot muncul di sini; tulis jawabannya sekali, berikutnya bot menjawab sendiri. Balasan yang Anda ketik langsung di HP ke pembeli yang sedang ditangani admin juga muncul sebagai usulan.</p>
-    </div>
-    <div class="card">
-      <h3>Pertanyaan yang belum bisa dijawab bot</h3>
-      <div id="unansweredList" class="muted">Memuat…</div>
-    </div>
-    <div class="card">
-      <h3>Usulan dari balasan admin</h3>
-      <div id="suggestList" class="muted">Memuat…</div>
-    </div>
-    <div class="card">
-      <div class="row" style="align-items:center"><h3 style="margin:0">Buku Jawaban</h3><button class="btn x" id="addFaq" style="flex:0 0 auto;background:var(--brand);color:#fff;font-size:15px;border-radius:8px;padding:8px 14px">+ Tulis jawaban</button></div>
-      <div id="faqList" class="muted">Memuat…</div>
-    </div>
-  </section>
-</main>
-
-
-<dialog id="faqDialog"><div class="card">
-  <div class="row"><h3 style="margin:0">Jawaban</h3><button class="x" onclick="faqDialog.close()">×</button></div>
-  <label>Pertanyaan pembeli <small>contoh, boleh dikosongkan</small></label><input autocomplete="off" id="fqQuestion">
-  <label>Kata kunci <small>kata yang dipakai pembeli, pisahkan koma. Bot menjawab kalau pesan mengandung kata ini. Contoh: bahan, kanvas</small></label><input autocomplete="off" id="fqKeywords" placeholder="kosongkan = diambil otomatis dari pertanyaan">
-  <label>Jawaban bot</label><textarea autocomplete="off" id="fqAnswer"></textarea>
-  <p class="muted">Setelah jawaban ini, bot otomatis melanjutkan obrolan (misal menanyakan produk atau alamat). Hindari kata harga/ongkir/COD sebagai kata kunci: itu sudah diurus bot.</p>
-  <div class="actions"><button class="btn" id="fqSave">Simpan</button><button class="btn ghost" id="fqDelete">Hapus</button><span class="msg" id="fqMsg"></span></div>
-</div></dialog>
-
-<dialog id="leadDialog"><div class="card">
-  <div class="row"><h3 id="ldTitle" style="margin:0"></h3><button class="x" onclick="leadDialog.close()">×</button></div>
-  <p class="muted" id="ldInfo"></p>
-  <div class="chat" id="ldChat"></div>
-  <div class="actions">
-    <button class="btn ghost" id="ldTake">Ambil alih (bot diam)</button>
-    <button class="btn ghost" id="ldBack">Kembalikan ke bot</button>
-    <span class="msg" id="ldMsg"></span>
+<dialog id="faqDialog" style="width:min(560px,94vw)">
+  <div class="dlg-h"><b>Jawaban</b><button class="x" onclick="faqDialog.close()">×</button></div>
+  <div class="dlg-b">
+    <label class="f">Pertanyaan pembeli <small>contoh, boleh kosong</small></label><input id="fqQuestion" autocomplete="off">
+    <label class="f">Kata kunci <small>pisahkan koma; kosongkan = diambil dari pertanyaan</small></label><input id="fqKeywords" autocomplete="off">
+    <label class="f">Jawaban bot</label><textarea id="fqAnswer" autocomplete="off"></textarea>
+    <p class="muted small">Hindari kata harga/ongkir/COD sebagai kata kunci: itu sudah diurus bot.</p>
   </div>
-</div></dialog>
+  <div class="dlg-f"><span class="msg" id="fqMsg"></span><div class="right"><button class="btn bad" id="fqDelete">Hapus</button><button class="btn pri" id="fqSave">Simpan</button></div></div>
+</dialog>
+
+<dialog id="lightbox" onclick="lightbox.close()"><img id="lbImg" alt=""></dialog>
 
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const rupiah = (n) => 'Rp' + Number(n || 0).toLocaleString('id-ID');
+const rupiah = (n) => (n == null || n === '' ? '-' : 'Rp' + Number(n).toLocaleString('id-ID'));
+const roundUp = (n) => Math.ceil(n / 1000) * 1000;
 const fmtTime = (t) => t ? new Date(t).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' }) : '-';
+const fmtClock = (t) => new Date(t).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+function fmtShort(t) {
+  if (!t) return '';
+  const d = new Date(t), now = new Date();
+  if (d.toDateString() === now.toDateString()) return fmtClock(t);
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return 'Kemarin';
+  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+}
+const initials = (s) => String(s || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+const photoUrl = (n) => (n ? `/foto/${encodeURIComponent(n)}` : '');
 
 async function api(path, body) {
   const res = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -304,81 +526,261 @@ async function api(path, body) {
   return data;
 }
 function flash(el, text, ok = true) { el.textContent = text; el.className = 'msg ' + (ok ? 'ok' : 'bad'); if (ok) setTimeout(() => { if (el.textContent === text) el.textContent = ''; }, 4000); }
+function toast(text) {
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = text; document.body.append(t);
+  setTimeout(() => t.remove(), 3000);
+}
 
-// ---------- Tab ----------
-$('nav').addEventListener('click', (e) => {
-  const tab = e.target.dataset.tab; if (!tab) return;
-  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
-  document.querySelectorAll('main section').forEach((s) => s.classList.toggle('on', s.id === tab));
-  if (tab === 'leads') loadLeads();
-  if (tab === 'blast') loadBlast();
-  if (tab === 'belajar') loadLearn();
-  location.hash = tab;
-});
-if (location.hash) document.querySelector(`nav button[data-tab="${location.hash.slice(1)}"]`)?.click();
+// ---------- Navigasi ----------
+function go(page) {
+  if (!$(page)) page = 'inbox';
+  document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.p === page));
+  document.querySelectorAll('section.page').forEach((s) => s.classList.toggle('on', s.id === page));
+  if (page === 'blast') loadBlast();
+  if (page === 'belajar') loadLearn();
+  if (page === 'iklan') loadIklan();
+  if (page === 'inbox') loadInbox();
+  if (location.hash.slice(1) !== page) history.replaceState(null, '', '#' + page);
+}
+$('nav').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b?.dataset.p) go(b.dataset.p); });
 
-// ---------- Beranda ----------
+// ---------- Status ----------
 async function refreshState() {
   try {
     const s = await api('/api/state');
     const w = s.wa;
-    $('waPill').textContent = w.connected ? `● Tersambung ${w.number || ''}` : '● Belum tersambung';
-    $('waPill').className = 'pill' + (w.connected ? ' ok' : '');
+    $('waDot').classList.toggle('on', !!w.connected);
+    $('waTitle').textContent = w.connected ? 'Tersambung' : 'Belum tersambung';
+    $('waSub').textContent = w.connected ? (w.number || '') : 'Buka Ringkasan untuk scan QR';
     if (w.connected) {
-      $('waBody').innerHTML = `<p>Bot aktif di nomor <b>${esc(w.number)}</b> dan siap membalas.</p>
-        <p class="muted">Ketik perintah admin (#leads, #blast) di chat "Pesan ke diri sendiri" di HP nomor ini.</p>
-        <button class="btn ghost" id="logoutBtn">Putuskan / ganti nomor</button>`;
+      $('waBody').innerHTML = `<p>Bot aktif di nomor <b>${esc(w.number)}</b> dan membalas otomatis.</p>
+        <p class="muted small">Perintah admin (#leads, #blast) bisa diketik di chat "Pesan ke diri sendiri" di HP nomor ini.</p>
+        <button class="btn sm bad" id="logoutBtn">Putuskan / ganti nomor</button>`;
       $('logoutBtn').onclick = async () => { if (confirm('Putuskan WhatsApp dari bot? Anda perlu scan QR lagi.')) { await api('/api/wa/logout', {}); refreshState(); } };
     } else if (w.pairingCode) {
       $('waBody').innerHTML = `<p>Di HP nomor bot: WhatsApp &gt; Perangkat tertaut &gt; Tautkan perangkat &gt; <b>Tautkan dengan nomor telepon saja</b>, lalu masukkan kode:</p><div class="code">${esc(w.pairingCode)}</div>`;
     } else if (w.qr) {
       $('waBody').innerHTML = `<div class="qr"><img src="${w.qr}" alt="QR WhatsApp"></div>
-        <p>Di HP nomor <b>cadangan</b>: WhatsApp &gt; titik tiga &gt; <b>Perangkat tertaut</b> &gt; <b>Tautkan perangkat</b>, lalu arahkan kamera ke QR ini. QR berganti tiap beberapa detik, halaman ini ikut memperbarui.</p>`;
+        <p class="small">Di HP nomor <b>cadangan</b>: WhatsApp &gt; titik tiga &gt; <b>Perangkat tertaut</b> &gt; <b>Tautkan perangkat</b>, lalu arahkan kamera ke QR ini.</p>`;
     } else {
       $('waBody').innerHTML = `<p class="muted">Menyambung ke WhatsApp…${w.lastError ? `<br><small>${esc(w.lastError)}</small>` : ''}</p>`;
     }
-    $('leadStats').innerHTML = [['Total', s.total], ...Object.entries(s.counts)]
-      .map(([k, v]) => `<div class="stat"><b>${v}</b><small>${esc(k)}</small></div>`).join('');
-    $('handoffInfo').textContent = s.handoff ? `${s.handoff} lead sedang menunggu admin (bot diam). Lihat menu Lead.` : '';
+    const c = s.counts;
+    $('leadStats').innerHTML = [['Total lead', s.total], ['Tertarik', c.tertarik], ['Nego', c.nego], ['Closing', c.closing], ['Menunggu admin', s.handoff]]
+      .map(([k, v]) => `<div class="stat"><b>${v ?? 0}</b><small>${esc(k)}</small></div>`).join('');
     renderBlastState(s.blast, $('homeBlast'));
     const n = (s.unanswered || 0) + (s.suggestions || 0);
-    $('learnBadge').hidden = !n; $('learnBadge').textContent = n;
+    $('nLearn').hidden = !n; $('nLearn').textContent = n;
   } catch (e) {
-    $('waPill').textContent = '● Bot tidak jalan'; $('waPill').className = 'pill';
-    $('waBody').innerHTML = '<p>Halaman tidak bisa menghubungi bot. Pastikan jendela hitam <code>npm run wa</code> masih terbuka.</p>';
+    $('waDot').classList.remove('on');
+    $('waTitle').textContent = 'Bot tidak jalan';
+    $('waSub').textContent = 'Jalankan JALANKAN-BOT.bat';
   }
 }
 function renderBlastState(b, el) {
   const pct = b.total ? Math.round(((b.sent + b.invalid) / b.total) * 100) : 0;
-  el.innerHTML = `<p><b>${b.running ? '🟢 Sedang jalan' : '⚪ Berhenti'}</b> · ${b.sent} dari ${b.total} nomor terkirim${b.invalid ? `, ${b.invalid} bukan nomor WA` : ''} · hari ini ${b.today}/${b.cfg.perDay}</p>
+  el.innerHTML = `<p style="margin:0"><b>${b.running ? 'Sedang jalan' : 'Berhenti'}</b> · ${b.sent} dari ${b.total} terkirim${b.invalid ? `, ${b.invalid} bukan nomor WA` : ''} · hari ini ${b.today}/${b.cfg.perDay}</p>
     <div class="progress"><div style="width:${pct}%"></div></div>
-    <p class="muted">Kirim jam ${b.cfg.startHour}.00–${b.cfg.endHour}.00, jeda ${b.cfg.minDelaySec}–${b.cfg.maxDelaySec} detik. Di luar jam atau kuota habis, blast menunggu sendiri.</p>`;
+    <p class="muted small" style="margin:0">Jam ${b.cfg.startHour}.00–${b.cfg.endHour}.00, jeda ${b.cfg.minDelaySec}–${b.cfg.maxDelaySec} detik.</p>`;
 }
-refreshState();
-setInterval(refreshState, 4000);
 
-// ---------- Pengaturan ----------
-let settings = null;
-function varRow(v = {}) {
-  const d = document.createElement('div'); d.className = 'row';
-  d.innerHTML = `<input autocomplete="off" class="v-name" placeholder="Pilihan (mis. Hitam / XL)" value="${esc(v.name)}">
-    <input autocomplete="off" class="v-price narrow" type="number" min="1" placeholder="Harga" title="Kosong = sama dengan harga produk" value="${esc(v.price)}">
-    <input autocomplete="off" class="v-stock narrow" type="number" min="0" placeholder="Stok" title="Kosong = tidak dihitung" value="${esc(v.stock)}">
-    <button class="x" title="Hapus pilihan">×</button>`;
-  d.querySelector('.x').onclick = () => d.remove();
-  return d;
+// =====================================================================
+// INBOX
+// =====================================================================
+let conv = [], convFilter = '', current = null, currentLead = null, lastSig = '';
+async function loadInbox() {
+  try { conv = await api('/api/inbox'); } catch { return; }
+  const unread = conv.reduce((a, c) => a + (c.unread || 0), 0);
+  $('nUnread').hidden = !unread; $('nUnread').textContent = unread;
+  renderConvList();
+  if (current) loadChat(current, false);
 }
-function renumberProducts() {
-  [...$('products').children].forEach((c, i) => { c.querySelector('.num').textContent = `#${i + 1}`; });
+function convName(c) { return c.name || c.profileName || '+' + c.phone; }
+function renderConvList() {
+  const q = $('convSearch').value.toLowerCase();
+  const rows = conv.filter((c) => {
+    if (q && !`${c.phone} ${c.name || ''} ${c.profileName || ''}`.toLowerCase().includes(q)) return false;
+    if (convFilter === 'unread') return c.unread > 0;
+    if (convFilter === 'admin') return c.stage === 'handoff';
+    if (convFilter === 'closing') return c.status === 'closing';
+    if (convFilter === 'ad') return !!c.source;
+    return true;
+  });
+  $('convList').innerHTML = rows.map((c) => {
+    const pv = c.last ? (c.last.from === 'customer' ? '' : (c.last.from === 'bot' ? 'Bot: ' : 'Anda: ')) + (c.last.media ? '📷 Foto ' : '') + c.last.text.replace(/^\[foto\]\s*/, '📷 ') : '';
+    return `<div class="ci ${c.phone === current ? 'on' : ''}" data-phone="${esc(c.phone)}">
+      <div class="av">${esc(initials(convName(c)))}</div>
+      <div class="nm">${esc(convName(c))}</div><div class="tm">${fmtShort(c.at)}</div>
+      <div class="pv">${esc(pv.slice(0, 90))}</div>${c.unread ? `<div class="ub">${c.unread}</div>` : '<div></div>'}
+      <div class="tags">${c.stage === 'handoff' ? '<span class="tag admin">Admin</span>' : ''}${c.status !== 'baru' ? `<span class="tag ${esc(c.status)}">${esc(c.status)}</span>` : ''}${c.source ? `<span class="tag ad" title="${esc(c.sourceLabel)}">${c.source.type === 'ctwa' ? 'Iklan' : esc(c.source.code)}</span>` : ''}</div>
+    </div>`;
+  }).join('') || `<p class="muted small" style="padding:14px">${conv.length ? 'Tidak ada yang cocok.' : 'Belum ada percakapan. Pesan pembeli akan muncul di sini.'}</p>`;
+}
+$('convList').onclick = (e) => { const el = e.target.closest('.ci'); if (el) openChat(el.dataset.phone); };
+$('convSearch').oninput = renderConvList;
+$('convFilters').onclick = (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  convFilter = b.dataset.f;
+  $('convFilters').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+  renderConvList();
+};
+
+async function openChat(phone) {
+  current = phone; lastSig = '';
+  renderConvList();
+  $('chatHead').hidden = false; $('composer').hidden = false; $('pop').hidden = true;
+  await loadChat(phone, true);
+  $('draft').focus();
+}
+async function loadChat(phone, scroll) {
+  let l;
+  try { l = await api('/api/leads/' + phone); } catch { return; }
+  if (phone !== current) return;
+  currentLead = l;
+  const sig = `${l.history.length}|${l.stage}|${l.status}|${l.unread || 0}`;
+  if (sig === lastSig) return;
+  lastSig = sig;
+  const name = l.name || l.profileName || '+' + l.phone;
+  $('chAv').textContent = initials(name);
+  $('chName').textContent = name;
+  $('chSub').textContent = '+' + l.phone + (l.profileName && l.name ? ` · ${l.profileName}` : '');
+  $('chStatus').value = l.status;
+  const admin = l.stage === 'handoff';
+  $('mBot').classList.toggle('on', !admin); $('mAdm').classList.toggle('on', admin);
+
+  const box = $('msgs');
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  let lastDay = '';
+  box.innerHTML = l.history.map((h) => {
+    const day = new Date(h.at).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' });
+    const sep = day !== lastDay ? `<div class="day">${esc(day)}</div>` : '';
+    lastDay = day;
+    const who = h.from === 'bot' ? '<i>Bot</i>' : h.from === 'admin' ? '<i>Anda</i>' : '';
+    const img = h.media ? `<img src="/media/${encodeURIComponent(h.media)}" alt="foto dari pembeli">` : '';
+    const text = h.media && /^bukti$/i.test(h.text) ? '' : h.text;
+    return `${sep}<div class="b ${esc(h.from)}">${img}${esc(text)}<span class="meta">${who}${fmtClock(h.at)}</span></div>`;
+  }).join('') || '<div class="empty">Belum ada pesan.</div>';
+  if (scroll || atBottom) box.scrollTop = box.scrollHeight;
+  renderDetail(l);
+  if (l.unread) { api(`/api/leads/${phone}/baca`, {}).catch(() => {}); const c = conv.find((x) => x.phone === phone); if (c) { c.unread = 0; renderConvList(); } }
+}
+$('msgs').onclick = (e) => { if (e.target.tagName === 'IMG') { $('lbImg').src = e.target.src; $('lightbox').showModal(); } };
+
+function renderDetail(l) {
+  const p = (settings?.products || []).find((x) => x.id === l.productId);
+  const stageName = { new: 'Baru', ask_name: 'Tanya nama', offer: 'Lihat katalog', ask_variant: 'Pilih varian', ask_qty: 'Pilih jumlah', nego: 'Nego', ask_address: 'Minta alamat', ask_province: 'Tanya kota', wait_payment: 'Menunggu transfer', done: 'Selesai', handoff: 'Ditangani admin', lost: 'Batal', optout: 'Berhenti' }[l.stage] || l.stage;
+  const row = (k, v) => (v ? `<dt>${k}</dt><dd>${v}</dd>` : '');
+  const src = l.source ? (l.source.type === 'ctwa' ? `Iklan CTWA${l.source.title ? `<br><span class="muted">${esc(l.source.title)}</span>` : ''}` : `Link ${esc(l.source.code)}<br><span class="muted">${esc(l.source.name)}</span>`) : 'Langsung';
+  $('detail').innerHTML = `
+    <h3>Pembeli</h3><dl class="kv">${row('Nomor', '+' + esc(l.phone))}${row('Nama', esc(l.name || l.profileName || '-'))}${row('Sumber', src)}${row('Masuk', fmtTime(l.createdAt))}</dl>
+    <h3>Pesanan</h3><dl class="kv">${row('Tahap', esc(stageName))}${row('Produk', p ? esc(p.name) + (l.variant ? ` (${esc(l.variant)})` : '') : '-')}${row('Jumlah', l.quantity ? l.quantity + ' pcs' : '')}${row('Diskon', l.discountPercent ? l.discountPercent + '%' : '')}${row('Ongkir', l.shippingFee != null ? `${rupiah(l.shippingFee)} (${esc(l.shippingZone)})` : '')}${row('Bayar', esc(l.payment || ''))}</dl>
+    ${l.address ? `<h3>Alamat</h3><p class="small" style="white-space:pre-wrap;margin:0">${esc(l.address)}</p>` : ''}`;
+}
+
+async function setMode(admin) {
+  if (!current) return;
+  await api(`/api/leads/${current}/${admin ? 'ambil' : 'bot'}`, {});
+  toast(admin ? 'Bot diam untuk pembeli ini. Anda yang membalas.' : 'Bot kembali membalas pembeli ini.');
+  lastSig = ''; loadInbox();
+}
+$('mBot').onclick = () => setMode(false);
+$('mAdm').onclick = () => setMode(true);
+$('chStatus').onchange = async () => { await api(`/api/leads/${current}/status`, { status: $('chStatus').value }); lastSig = ''; loadInbox(); };
+
+async function send(payload) {
+  if (!current) return;
+  $('sendBtn').disabled = true;
+  try {
+    await api(`/api/leads/${current}/kirim`, payload);
+    lastSig = ''; await loadChat(current, true); loadInbox();
+    return true;
+  } catch (e) { toast(e.message); return false; } finally { $('sendBtn').disabled = false; }
+}
+$('sendBtn').onclick = async () => { const t = $('draft').value.trim(); if (t && await send({ text: t })) { $('draft').value = ''; autosize(); } };
+$('draft').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('sendBtn').click(); } });
+function autosize() { const d = $('draft'); d.style.height = 'auto'; d.style.height = Math.min(160, d.scrollHeight + 2) + 'px'; }
+$('draft').addEventListener('input', autosize);
+
+// Popover: jawaban cepat / kirim produk
+let popKind = null, faqCache = null;
+async function openPop(kind) {
+  if (popKind === kind && !$('pop').hidden) { $('pop').hidden = true; return; }
+  popKind = kind;
+  if (kind === 'qr' && !faqCache) faqCache = (await api('/api/learn')).faq;
+  $('pop').innerHTML = `<input id="popQ" placeholder="Cari…" autocomplete="off"><div id="popList"></div>`;
+  $('pop').hidden = false;
+  const render = () => {
+    const q = $('popQ').value.toLowerCase();
+    if (kind === 'qr') {
+      $('popList').innerHTML = faqCache.filter((f) => `${f.question} ${f.answer} ${f.keywords.join(' ')}`.toLowerCase().includes(q))
+        .map((f) => `<div class="opt" data-id="${esc(f.id)}"><div><b class="small">${esc(f.question || f.keywords.join(', '))}</b><small>${esc(f.answer)}</small></div></div>`).join('')
+        || '<p class="muted small" style="padding:6px">Belum ada jawaban. Tambahkan di menu Belajar.</p>';
+    } else {
+      $('popList').innerHTML = (settings?.products || []).map((p, i) => ({ p, i })).filter(({ p }) => p.name.toLowerCase().includes(q))
+        .map(({ p }) => `<div class="opt" data-id="${esc(p.id)}">${p.image ? `<img src="${photoUrl(p.image)}" alt="">` : '<div class="noimg"></div>'}<div><b class="small">${esc(p.name)}</b><small>${rupiah(p.price)}${p.image ? '' : ' · tanpa foto'}</small></div></div>`).join('')
+        || '<p class="muted small" style="padding:6px">Belum ada produk.</p>';
+    }
+  };
+  $('popQ').oninput = render; render(); $('popQ').focus();
+}
+$('qrBtn').onclick = () => openPop('qr');
+$('prodBtn').onclick = () => openPop('prod');
+$('pop').addEventListener('click', async (e) => {
+  const o = e.target.closest('.opt'); if (!o) return;
+  $('pop').hidden = true;
+  if (popKind === 'qr') { const f = faqCache.find((x) => x.id === o.dataset.id); $('draft').value = f.answer; autosize(); $('draft').focus(); }
+  else if (await send({ productId: o.dataset.id })) toast('Produk terkirim');
+});
+document.addEventListener('click', (e) => { if (!e.target.closest('.composer .tools')) $('pop').hidden = true; });
+
+// =====================================================================
+// PENGATURAN (satu objek untuk semua menu)
+// =====================================================================
+let settings = null;
+const rowEl = (tag, cls, html) => { const d = document.createElement(tag); if (cls) d.className = cls; d.innerHTML = html; return d; };
+
+// ---------- Aturan margin ----------
+function ruleRow(r = {}) {
+  const tr = rowEl('tr', '', `<td><input class="r-q num" type="number" min="1" value="${esc(r.qty)}" style="width:80px" autocomplete="off"> pcs</td>
+    <td><input class="r-m num" type="number" min="0" value="${esc(r.margin)}" autocomplete="off"></td><td class="r-ex muted small"></td><td><button class="x" title="Hapus">×</button></td>`);
+  const ex = () => { const q = +tr.querySelector('.r-q').value, m = +tr.querySelector('.r-m').value; tr.querySelector('.r-ex').textContent = q ? `${rupiah(roundUp(20000 * q + m))} total` : ''; };
+  tr.querySelectorAll('input').forEach((i) => i.addEventListener('input', ex)); ex();
+  tr.querySelector('.x').onclick = () => tr.remove();
+  return tr;
+}
+const marginRules = () => [...$('mRules').children].map((r) => ({ qty: +r.querySelector('.r-q').value, margin: +r.querySelector('.r-m').value })).filter((r) => r.qty >= 1);
+const autoTiers = (cost) => (cost > 0 ? marginRules().sort((a, b) => a.qty - b.qty).map((r) => ({ qty: r.qty, price: roundUp(cost * r.qty + r.margin) })) : []);
+$('addRule').onclick = () => $('mRules').append(ruleRow());
+
+// ---------- Produk ----------
+function tierRow(t = {}) {
+  const tr = rowEl('tr', '', `<td><input class="t-q num" type="number" min="1" value="${esc(t.qty)}" style="width:70px" autocomplete="off"> pcs</td>
+    <td><input class="t-p num" type="number" min="1" value="${esc(t.price)}" autocomplete="off"></td><td class="num muted small t-u"></td><td><button class="x" title="Hapus">×</button></td>`);
+  const u = () => { const q = +tr.querySelector('.t-q').value, p = +tr.querySelector('.t-p').value; tr.querySelector('.t-u').textContent = q && p ? rupiah(Math.round(p / q)) + '/pcs' : ''; };
+  tr.querySelectorAll('input').forEach((i) => i.addEventListener('input', u)); u();
+  tr.querySelector('.x').onclick = () => tr.remove();
+  return tr;
+}
+function varRow(v = {}) {
+  const tr = rowEl('tr', '', `<td><div class="vimg" style="background-image:url('${photoUrl(v.image)}')"></div></td>
+    <td><input class="v-name" placeholder="mis. Hitam / XL" value="${esc(v.name)}" autocomplete="off"></td>
+    <td><input class="v-cost num" type="number" min="0" placeholder="-" value="${esc(v.cost)}" autocomplete="off"></td>
+    <td><input class="v-price num" type="number" min="1" placeholder="ikut produk" value="${esc(v.price)}" autocomplete="off"></td>
+    <td><input class="v-stock num" type="number" min="0" placeholder="∞" value="${esc(v.stock)}" autocomplete="off"></td>
+    <td><button class="x" title="Hapus">×</button></td>`);
+  tr.dataset.image = v.image || '';
+  tr.querySelector('.x').onclick = () => tr.remove();
+  return tr;
 }
 function setPhoto(card, name) {
   card.dataset.image = name || '';
-  const ph = card.querySelector('.ph');
+  const ph = card.querySelector('.photo');
   ph.classList.toggle('has', !!name);
-  ph.style.backgroundImage = name ? `url('/foto/${encodeURIComponent(name)}')` : '';
+  ph.style.backgroundImage = name ? `url('${photoUrl(name)}')` : '';
+  card.querySelector('.thumb').style.backgroundImage = name ? `url('${photoUrl(name)}')` : '';
   card.querySelector('.phdel').hidden = !name;
 }
-// Foto diperkecil dulu di browser (maks 1080 px, JPG) supaya cepat dikirim ke WA
+// Foto diperkecil di browser (maks 1080 px, JPG) supaya cepat dikirim ke WA
 function shrinkImage(file) {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -395,73 +797,135 @@ function shrinkImage(file) {
     img.src = URL.createObjectURL(file);
   });
 }
-function prodCard(p = {}) {
-  const d = document.createElement('div'); d.className = 'card prod';
-  d.innerHTML = `<div>
-      <div class="ph">Belum ada foto</div>
-      <input autocomplete="off" type="file" accept="image/*" hidden>
-      <button class="btn ghost phbtn phup">Pilih foto</button>
-      <button class="btn ghost phbtn phdel" hidden>Hapus foto</button>
-    </div>
-    <div>
-      <div class="head"><span class="num"></span><input autocomplete="off" class="p-name" placeholder="Nama produk (mis. Tas Ransel Kanvas)" value="${esc(p.name)}"><button class="x" title="Hapus produk">×</button></div>
-      <div class="grid" style="gap:8px">
-        <div><label>Harga</label><input autocomplete="off" class="p-price" type="number" min="1" placeholder="149000" value="${esc(p.price)}"></div>
-        <div><label>Stok <small>kosong = tidak dihitung</small></label><input autocomplete="off" class="p-stock" type="number" min="0" value="${esc(p.stock)}"></div>
+function prodSummary(card) {
+  const name = card.querySelector('.p-name').value || 'Produk baru';
+  const tiers = [...card.querySelectorAll('.tiers tr')].map((r) => [+r.querySelector('.t-q').value, +r.querySelector('.t-p').value]).filter(([q, p]) => q && p).sort((a, b) => a[0] - b[0]);
+  const price = tiers.length ? tiers.map(([q, p]) => `${q} pcs ${rupiah(p)}`).join(' · ') : rupiah(card.querySelector('.p-price').value);
+  const nv = card.querySelectorAll('.vars tr').length;
+  const stock = card.querySelector('.p-stock').value;
+  card.querySelector('.t1').textContent = name;
+  card.querySelector('.t2').textContent = [price, nv ? `${nv} varian` : '', stock !== '' ? `stok ${stock}` : ''].filter(Boolean).join(' · ');
+}
+function renumber() { [...$('products').children].forEach((c, i) => { c.querySelector('.no').textContent = i + 1; }); }
+function prodCard(p = {}, open = false) {
+  const d = rowEl('div', 'prod' + (open ? ' open' : ''), `
+    <div class="prod-h"><div class="thumb"></div><div><div class="t1"></div><div class="t2"></div></div><span class="tag">#<span class="no"></span></span><span class="chev">›</span></div>
+    <div class="prod-b">
+      <div class="pgrid">
+        <div>
+          <div class="photo">Belum ada foto</div>
+          <input type="file" accept="image/*" hidden>
+          <div class="bar" style="margin-top:8px"><button class="btn sm phup">Pilih foto</button><button class="btn sm bad phdel" hidden>Hapus</button></div>
+        </div>
+        <div>
+          <label class="f" style="margin-top:0">Nama produk</label><input class="p-name" value="${esc(p.name)}" autocomplete="off">
+          <div class="grid" style="grid-template-columns:repeat(3,1fr);margin-top:12px">
+            <div><label class="f">Modal <small>dari seller</small></label><input class="p-cost num" type="number" min="0" value="${esc(p.cost)}" autocomplete="off"></div>
+            <div><label class="f">Harga jual 1 pcs</label><input class="p-price num" type="number" min="1" value="${esc(p.price)}" autocomplete="off"></div>
+            <div><label class="f">Stok <small>kosong = tak dihitung</small></label><input class="p-stock num" type="number" min="0" value="${esc(p.stock)}" autocomplete="off"></div>
+          </div>
+          <label class="f">Keterangan singkat <small>dikirim di bawah foto</small></label><textarea class="p-desc" style="min-height:60px" autocomplete="off">${esc(p.desc)}</textarea>
+          <label class="f">Kata kunci <small>sebutan pembeli, pisahkan koma</small></label><input class="p-kw" value="${esc((p.keywords || []).join(', '))}" autocomplete="off">
+          ${p.source?.url ? `<p class="small muted" style="margin:8px 0 0">Sumber: <a href="${esc(p.source.url)}" target="_blank" rel="noopener">${esc(p.source.url.replace(/^https?:\/\//, '').slice(0, 60))}</a></p>` : ''}
+        </div>
       </div>
-      <label>Keterangan singkat <small>ikut dikirim di bawah foto</small></label><input autocomplete="off" class="p-desc" placeholder="Muat laptop 14 inci, bahan kanvas tebal" value="${esc(p.desc)}">
-      <label>Kata kunci <small>sebutan lain dari pembeli, pisahkan koma</small></label><input autocomplete="off" class="p-kw" placeholder="ransel, backpack" value="${esc((p.keywords || []).join(', '))}">
-      <label>Pilihan warna / ukuran <small>nama, harga (kosong = ikut produk), stok (kosong = tidak dihitung)</small></label>
-      <div class="var"></div>
-      <button class="btn ghost addVar" style="font-size:13px;padding:6px 10px">+ Tambah pilihan</button>
-    </div>`;
-  d.querySelector('.var').append(...(p.variants || []).map(varRow));
-  d.querySelector('.addVar').onclick = () => d.querySelector('.var').append(varRow());
-  d.querySelector('.head .x').onclick = () => { if (confirm('Hapus produk ini? (baru benar-benar terhapus setelah Simpan)')) { d.remove(); renumberProducts(); } };
+      <div class="sec"><div class="sec-h"><b>Harga bertingkat</b><small>harga total per jumlah; kosong = harga 1 pcs × jumlah</small><div class="right"><button class="btn sm autoT">Hitung dari modal</button><button class="btn sm addT">+ Tingkat</button></div></div>
+        <table class="t" style="max-width:520px"><tbody class="tiers"></tbody></table></div>
+      <div class="sec"><div class="sec-h"><b>Varian</b><small>warna/ukuran; harga kosong = ikut produk</small><div class="right"><button class="btn sm addV">+ Varian</button></div></div>
+        <table class="t"><thead><tr><th style="width:40px"></th><th>Nama</th><th class="num" style="width:110px">Modal</th><th class="num" style="width:120px">Harga jual</th><th class="num" style="width:90px">Stok</th><th style="width:30px"></th></tr></thead><tbody class="vars"></tbody></table></div>
+      <div class="bar" style="margin-top:14px"><button class="btn sm bad delP">Hapus produk</button></div>
+    </div>`);
+  d.dataset.source = p.source ? JSON.stringify(p.source) : '';
+  d.querySelector('.tiers').append(...(p.tiers || []).map(tierRow));
+  d.querySelector('.vars').append(...(p.variants || []).map(varRow));
+  d.querySelector('.prod-h').onclick = () => d.classList.toggle('open');
+  d.querySelector('.addT').onclick = () => d.querySelector('.tiers').append(tierRow());
+  d.querySelector('.addV').onclick = () => d.querySelector('.vars').append(varRow());
+  d.querySelector('.autoT').onclick = () => {
+    const cost = +d.querySelector('.p-cost').value;
+    if (!cost) return toast('Isi harga modal dulu');
+    const t = autoTiers(cost);
+    d.querySelector('.tiers').replaceChildren(...t.map(tierRow));
+    if (t[0]) d.querySelector('.p-price').value = t[0].price;
+    const m1 = marginRules().find((r) => r.qty === 1)?.margin;
+    if (m1 != null) d.querySelectorAll('.vars tr').forEach((r) => { const c = +r.querySelector('.v-cost').value; if (c && c !== cost) r.querySelector('.v-price').value = roundUp(c + m1); });
+    prodSummary(d);
+  };
+  d.querySelector('.delP').onclick = () => { if (confirm('Hapus produk ini? Baru benar-benar terhapus setelah Simpan.')) { d.remove(); renumber(); } };
   const file = d.querySelector('input[type=file]');
   d.querySelector('.phup').onclick = () => file.click();
   d.querySelector('.phdel').onclick = () => setPhoto(d, '');
   file.onchange = async () => {
     const f = file.files[0]; if (!f) return;
     const btn = d.querySelector('.phup'); btn.disabled = true; btn.textContent = 'Mengunggah…';
-    try { setPhoto(d, (await api('/api/produk/foto', { dataUrl: await shrinkImage(f) })).image); }
-    catch (e) { alert(e.message); }
+    try { setPhoto(d, (await api('/api/produk/foto', { dataUrl: await shrinkImage(f) })).image); } catch (e) { toast(e.message); }
     btn.disabled = false; btn.textContent = 'Ganti foto'; file.value = '';
   };
+  d.addEventListener('input', () => prodSummary(d));
+  d.addEventListener('click', (e) => { if (e.target.classList.contains('x')) setTimeout(() => prodSummary(d)); });
   setPhoto(d, p.image);
+  prodSummary(d);
   return d;
 }
 function collectProducts() {
   return [...$('products').children].map((c) => ({
-    name: c.querySelector('.p-name').value, price: c.querySelector('.p-price').value,
+    name: c.querySelector('.p-name').value, price: c.querySelector('.p-price').value, cost: c.querySelector('.p-cost').value,
     stock: c.querySelector('.p-stock').value, desc: c.querySelector('.p-desc').value,
     keywords: c.querySelector('.p-kw').value, image: c.dataset.image || '',
-    variants: [...c.querySelectorAll('.var .row')].map((r) => ({ name: r.querySelector('.v-name').value, price: r.querySelector('.v-price').value, stock: r.querySelector('.v-stock').value })),
+    source: c.dataset.source ? JSON.parse(c.dataset.source) : null,
+    tiers: [...c.querySelectorAll('.tiers tr')].map((r) => ({ qty: r.querySelector('.t-q').value, price: r.querySelector('.t-p').value })),
+    variants: [...c.querySelectorAll('.vars tr')].map((r) => ({ name: r.querySelector('.v-name').value, cost: r.querySelector('.v-cost').value, price: r.querySelector('.v-price').value, stock: r.querySelector('.v-stock').value, image: r.dataset.image || '' })),
   }));
 }
+$('addProd').onclick = () => { const c = prodCard({}, true); $('products').append(c); renumber(); c.scrollIntoView({ behavior: 'smooth' }); c.querySelector('.p-name').focus(); };
+
+// ---------- Ongkir, follow up, link ----------
 function zoneRow(z = {}) {
-  const d = document.createElement('div'); d.className = 'card'; d.style.background = 'var(--bg)';
-  d.innerHTML = `<div class="row"><input autocomplete="off" class="z-name" placeholder="Nama zona (mis. Pulau Jawa)" value="${esc(z.name)}">
-    <input autocomplete="off" class="z-fee narrow" type="number" min="0" placeholder="Ongkir" value="${esc(z.fee)}"><button class="x" title="Hapus">×</button></div>
-    <label>Kata kunci kota/provinsi <small>pisahkan dengan koma</small></label><textarea autocomplete="off" class="z-kw">${esc((z.keywords || []).join(', '))}</textarea>`;
+  const d = rowEl('div', 'box', `<div class="bar"><input class="z-name" placeholder="Nama zona (mis. Pulau Jawa)" value="${esc(z.name)}" style="flex:1" autocomplete="off">
+    <input class="z-fee num" type="number" min="0" placeholder="Ongkir" value="${esc(z.fee)}" style="width:140px" autocomplete="off"><button class="x" title="Hapus">×</button></div>
+    <label class="f">Kata kunci kota/provinsi <small>pisahkan koma</small></label><textarea class="z-kw" autocomplete="off">${esc((z.keywords || []).join(', '))}</textarea>`);
+  d.style.background = 'var(--sunken)';
   d.querySelector('.x').onclick = () => d.remove();
   return d;
 }
 function fuRow(f = {}) {
-  const d = document.createElement('div'); d.className = 'row';
-  d.innerHTML = `<input autocomplete="off" class="f-h narrow" type="number" min="1" placeholder="Jam" value="${esc(f.delayHours)}" title="Jeda (jam)">
-    <textarea autocomplete="off" class="f-t" style="min-height:60px" placeholder="Isi pesan">${esc(f.text)}</textarea><button class="x" title="Hapus">×</button>`;
-  d.querySelector('.x').onclick = () => d.remove();
-  return d;
+  const tr = rowEl('tr', '', `<td><input class="f-h num" type="number" min="1" value="${esc(f.delayHours)}" autocomplete="off"></td>
+    <td><textarea class="f-t" style="min-height:50px" autocomplete="off">${esc(f.text)}</textarea></td><td><button class="x" title="Hapus">×</button></td>`);
+  tr.querySelector('.x').onclick = () => tr.remove();
+  return tr;
 }
-$('addProd').onclick = () => { $('products').append(prodCard()); renumberProducts(); };
+function campRow(c = {}) {
+  const tr = rowEl('tr', '', `<td><input class="c-code" placeholder="IG01" value="${esc(c.code)}" style="text-transform:uppercase" autocomplete="off"></td>
+    <td><input class="c-name" placeholder="Bio Instagram" value="${esc(c.name)}" autocomplete="off"></td>
+    <td><input class="c-text" placeholder="Halo kak, saya mau tanya produknya" value="${esc(c.text)}" autocomplete="off">
+      <div class="small muted c-link" style="margin-top:4px;word-break:break-all"></div></td>
+    <td style="white-space:nowrap"><button class="btn sm c-copy">Salin link</button><button class="x" title="Hapus">×</button></td>`);
+  const link = () => {
+    const num = String(waNumber || '').replace(/\D/g, '');
+    const code = tr.querySelector('.c-code').value.trim().toUpperCase();
+    const text = tr.querySelector('.c-text').value.trim();
+    const l = num && code && text ? `https://wa.me/${num}?text=${encodeURIComponent(`${text} (kode: ${code})`)}` : '';
+    tr.querySelector('.c-link').textContent = l || (num ? 'Isi kode dan pesan awal' : 'Sambungkan WhatsApp dulu untuk membuat link');
+    return l;
+  };
+  tr.addEventListener('input', link); link();
+  tr.querySelector('.c-copy').onclick = async () => { const l = link(); if (!l) return; await navigator.clipboard.writeText(l); toast('Link disalin. Simpan dulu supaya kodenya dikenali bot.'); };
+  tr.querySelector('.x').onclick = () => tr.remove();
+  return tr;
+}
+let waNumber = null;
 $('addZone').onclick = () => $('zones').append(zoneRow());
 $('addFu').onclick = () => $('followUps').append(fuRow());
+$('addCamp').onclick = () => $('camps').append(campRow());
 
 function fillSettings(s) {
   settings = s;
+  $('storeLabel').textContent = s.storeName;
   for (const k of ['storeName', 'botName', 'maxDiscountPercent', 'maxNegoRounds', 'paymentReminder']) $(k).value = s[k] ?? '';
-  $('products').replaceChildren(...s.products.map(prodCard)); renumberProducts();
+  const open = new Set([...$('products').children].map((c, i) => (c.classList.contains('open') ? i : -1)));
+  $('products').replaceChildren(...s.products.map((p, i) => prodCard(p, open.has(i))));
+  renumber();
+  $('mRules').replaceChildren(...(s.marginRules || []).map(ruleRow));
   $('transferInfo').value = s.payment.transferInfo || '';
   $('transferPerks').value = (s.payment.transferPerks || []).join('\n');
   $('transferBonus').value = s.payment.transferBonus || '';
@@ -470,13 +934,17 @@ function fillSettings(s) {
   $('codNote').value = s.payment.codNote || '';
   $('zones').replaceChildren(...s.shippingZones.map(zoneRow));
   $('followUps').replaceChildren(...s.followUps.map(fuRow));
+  $('camps').replaceChildren(...(s.campaigns || []).map(campRow));
   for (const k of ['perDay', 'minDelaySec', 'maxDelaySec', 'startHour', 'endHour']) $(k).value = s.blast[k];
 }
 function collectSettings() {
   return {
+    _rev: settings?._rev,
     storeName: $('storeName').value, botName: $('botName').value,
     maxDiscountPercent: $('maxDiscountPercent').value, maxNegoRounds: $('maxNegoRounds').value,
     products: collectProducts(),
+    marginRules: [...$('mRules').children].map((r) => ({ qty: r.querySelector('.r-q').value, margin: r.querySelector('.r-m').value })),
+    campaigns: [...$('camps').children].map((r) => ({ code: r.querySelector('.c-code').value, name: r.querySelector('.c-name').value, text: r.querySelector('.c-text').value })),
     payment: {
       transferInfo: $('transferInfo').value,
       transferPerks: $('transferPerks').value.split('\n'),
@@ -492,94 +960,114 @@ function collectSettings() {
   };
 }
 async function save(msgEl) {
-  try { fillSettings((await api('/api/settings', collectSettings())).settings); flash(msgEl, '✓ Tersimpan. Langsung berlaku untuk chat berikutnya.'); return true; }
+  try { fillSettings((await api('/api/settings', collectSettings())).settings); flash(msgEl, 'Tersimpan. Langsung dipakai bot.'); return true; }
   catch (e) { flash(msgEl, e.message, false); return false; }
 }
 document.querySelectorAll('button.save').forEach((b) => { b.onclick = () => save(b.nextElementSibling); });
-api('/api/settings').then(fillSettings);
 
-// ---------- Blast ----------
-let blastDirty = false; // jangan timpa ketikan yang belum disimpan
-async function loadBlast() {
-  const f = await api('/api/blast');
-  if (!blastDirty) { $('blastList').value = f.list; $('blastMessage').value = f.message; }
-  updateBlastPreview();
-  renderBlastState((await api('/api/state')).blast, $('blastState'));
+// ---------- Impor Shopee ----------
+let imp = null;
+api('/api/bookmarklet').then((r) => { $('bmLink').href = r.href; });
+$('bmLink').addEventListener('click', (e) => { e.preventDefault(); toast('Jangan diklik di sini. Seret tombol ini ke bookmark bar Chrome.'); });
+
+function impVarRow(v, m1) {
+  const tr = rowEl('tr', '', `<td><div class="vimg" style="background-image:url('${esc(v.image || '')}')"></div></td>
+    <td><input class="iv-name" value="${esc(v.name)}" autocomplete="off">${v.soldOut ? '<small class="muted">habis di seller</small>' : ''}</td>
+    <td><input class="iv-cost num" type="number" value="${esc(v.cost ?? '')}" placeholder="-" autocomplete="off"></td>
+    <td><input class="iv-price num" type="number" value="" placeholder="ikut produk" autocomplete="off"></td><td><button class="x">×</button></td>`);
+  tr.dataset.image = v.image || '';
+  if (v.soldOut) tr.dataset.soldOut = '1';
+  tr.querySelector('.x').onclick = () => tr.remove();
+  return tr;
 }
-function updateBlastPreview() {
-  const lines = $('blastList').value.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#'));
-  $('blastCount').textContent = `${lines.length} baris nomor`;
-  const name = (lines[0] || '').split(/[,;\t]/).slice(1).join(' ').trim() || 'Kak';
-  $('blastPreview').textContent = $('blastMessage').value
-    .replace(/\{nama\}/gi, name).replace(/\{([^{}]*\|[^{}]*)\}/g, (_, o) => o.split('|')[0]).replace(/Kak Kak/g, 'Kak') || '(pesan masih kosong)';
+function impRecalc() {
+  const cost = +$('impCost').value;
+  const t = autoTiers(cost);
+  $('impTiers').innerHTML = t.map((x) => `<tr><td>${x.qty} pcs</td><td class="num"><input class="it-p num" data-q="${x.qty}" type="number" value="${x.price}" autocomplete="off"></td><td class="num muted small">${rupiah(Math.round(x.price / x.qty))}</td></tr>`).join('')
+    || '<tr><td colspan="3" class="muted small">Isi harga modal untuk menghitung harga jual.</td></tr>';
+  const m1 = marginRules().find((r) => r.qty === 1)?.margin ?? 0;
+  $('impVars').querySelectorAll('tr').forEach((r) => {
+    const c = +r.querySelector('.iv-cost').value;
+    r.querySelector('.iv-price').value = c && c !== cost ? roundUp(c + m1) : '';
+  });
 }
-$('blastList').oninput = () => { blastDirty = true; updateBlastPreview(); };
-$('blastMessage').oninput = () => { blastDirty = true; updateBlastPreview(); };
-async function saveBlast(msgEl) {
-  await api('/api/blast', { list: $('blastList').value, message: $('blastMessage').value });
-  blastDirty = false;
-  return save(msgEl);
+$('impCost').addEventListener('input', impRecalc);
+$('impVars').addEventListener('input', (e) => { if (e.target.classList.contains('iv-cost')) impRecalc(); });
+
+function openImport(data) {
+  imp = data;
+  go('produk');
+  $('impName').value = data.name || '';
+  $('impCost').value = data.cost || '';
+  $('impRange').textContent = data.costMax && data.costMax !== data.cost ? `di Shopee ${rupiah(data.cost)} – ${rupiah(data.costMax)}` : '';
+  $('impDesc').value = String(data.desc || '').split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 4).join('\n').slice(0, 280);
+  $('impKw').value = '';
+  $('impImgs').innerHTML = (data.images || []).map((u, i) => `<label><input type="radio" name="impMain" value="${esc(u)}" ${i ? '' : 'checked'}><img src="${esc(u)}" alt="" referrerpolicy="no-referrer"></label>`).join('') || '<p class="muted small">Tidak ada foto terbaca. Tambahkan manual setelah disimpan.</p>';
+  $('impVars').replaceChildren(...(data.variants || []).map((v) => impVarRow(v)));
+  $('impUrl').href = data.url || '#'; $('impUrl').textContent = (data.url || '').replace(/^https?:\/\//, '').slice(0, 70);
+  $('impMsg').textContent = '';
+  impRecalc();
+  $('impDlg').showModal();
 }
-$('blastSave').onclick = async () => { try { if (await saveBlast($('blastSaveMsg'))) loadBlast(); } catch (e) { flash($('blastSaveMsg'), e.message, false); } };
-$('blastStart').onclick = async () => {
+$('impSave').onclick = async () => {
+  const btn = $('impSave'); btn.disabled = true;
   try {
-    if (!(await saveBlast($('blastMsg')))) return;
-    const r = await api('/api/blast/start', {}); flash($('blastMsg'), r.message); renderBlastState(r.status, $('blastState'));
-  } catch (e) { flash($('blastMsg'), e.message, false); }
+    const name = $('impName').value.trim();
+    if (!name) throw new Error('Nama produk wajib diisi');
+    const tiers = [...$('impTiers').querySelectorAll('.it-p')].map((i) => ({ qty: +i.dataset.q, price: +i.value })).filter((t) => t.price > 0);
+    const price = tiers.find((t) => t.qty === 1)?.price || roundUp(+$('impCost').value || 0);
+    if (!price) throw new Error('Isi harga modal atau harga jual');
+    flash($('impMsg'), 'Mengunduh foto…');
+    const main = document.querySelector('input[name=impMain]:checked')?.value;
+    const dl = async (url) => (url ? (await api('/api/produk/foto-url', { url })).image : '');
+    const image = await dl(main).catch(() => '');
+    const variants = [];
+    for (const r of $('impVars').querySelectorAll('tr')) {
+      const vImg = r.dataset.image ? await dl(r.dataset.image).catch(() => '') : '';
+      variants.push({ name: r.querySelector('.iv-name').value, cost: r.querySelector('.iv-cost').value, price: r.querySelector('.iv-price').value, stock: r.dataset.soldOut ? 0 : '', image: vImg });
+    }
+    const card = prodCard({ name, price, cost: $('impCost').value, tiers, image, desc: $('impDesc').value, keywords: $('impKw').value.split(','), variants, source: { type: 'shopee', url: imp.url } }, true);
+    $('products').append(card); renumber();
+    if (!(await save(document.querySelector('#produk .savebar .msg')))) throw new Error('Gagal menyimpan, cek pesan di bawah daftar produk');
+    $('impDlg').close();
+    toast(`${name} ditambahkan ke produk`);
+    $('products').lastElementChild?.scrollIntoView({ behavior: 'smooth' });
+    $('products').lastElementChild?.classList.add('open');
+  } catch (e) { flash($('impMsg'), e.message, false); } finally { btn.disabled = false; }
 };
-$('blastStop').onclick = async () => { const r = await api('/api/blast/stop', {}); flash($('blastMsg'), 'Blast dihentikan.'); renderBlastState(r.status, $('blastState')); };
-setInterval(() => { if ($('blast').classList.contains('on')) api('/api/state').then((s) => renderBlastState(s.blast, $('blastState'))).catch(() => {}); }, 5000);
-
-// ---------- Lead ----------
-let leadsCache = [];
-async function loadLeads() { leadsCache = await api('/api/leads'); renderLeads(); }
-function renderLeads() {
-  const f = $('leadFilter').value; const q = $('leadSearch').value.toLowerCase();
-  const rows = leadsCache.filter((l) => (!f || l.status === f) && (!q || `${l.phone} ${l.name || ''} ${l.profileName || ''}`.toLowerCase().includes(q)));
-  $('leadRows').innerHTML = rows.map((l) => `<tr>
-    <td>${esc(l.phone)}${l.stage === 'handoff' ? ' <span class="tag nego">admin</span>' : ''}</td>
-    <td>${esc(l.name || l.profileName || '-')}</td>
-    <td><span class="tag ${esc(l.status)}">${esc(l.status)}</span></td>
-    <td class="muted">${esc((l.lastMessage?.text || '').slice(0, 70))}<br><small>${fmtTime(l.lastMessage?.at)}</small></td>
-    <td><button class="btn ghost" data-phone="${esc(l.phone)}">Lihat</button></td></tr>`).join('')
-    || '<tr><td colspan="5" class="muted">Belum ada lead.</td></tr>';
-}
-$('leadFilter').onchange = renderLeads; $('leadSearch').oninput = renderLeads;
-$('leadRows').onclick = (e) => { const p = e.target.dataset.phone; if (p) openLead(p); };
-async function openLead(phone) {
-  const l = await api('/api/leads/' + phone);
-  $('ldTitle').textContent = `${l.name || l.profileName || 'Tanpa nama'} · ${l.phone}`;
-  $('ldInfo').textContent = `Status: ${l.status} · tahap: ${l.stage}` + (l.address ? ` · alamat: ${l.address}` : '') + (l.shippingFee != null ? ` · ongkir ${rupiah(l.shippingFee)}` : '') + (l.payment ? ` · bayar: ${l.payment}` : '');
-  $('ldChat').innerHTML = l.history.map((h) => `<div class="bubble ${h.from === 'customer' ? 'customer' : esc(h.from)}">${h.from === 'admin' ? '<small>Admin (dari HP)</small>' : ''}${esc(h.text)}<small>${fmtTime(h.at)}</small></div>`).join('');
-  $('ldTake').onclick = async () => { flash($('ldMsg'), (await api(`/api/leads/${phone}/ambil`, {})).message); loadLeads(); };
-  $('ldBack').onclick = async () => { flash($('ldMsg'), (await api(`/api/leads/${phone}/bot`, {})).message); loadLeads(); };
-  $('ldMsg').textContent = '';
-  $('leadDialog').showModal();
-  $('ldChat').scrollTop = $('ldChat').scrollHeight;
-}
+// Data dari tombol bookmark di halaman Shopee
+window.addEventListener('message', (e) => {
+  if (!/^https:\/\/([a-z0-9-]+\.)*shopee\.[a-z.]+$/i.test(e.origin)) return;
+  if (e.data?.type !== 'blaswa-import' || !e.data.data) return;
+  e.source?.postMessage({ type: 'blaswa-received' }, e.origin);
+  if (imp && imp.url === e.data.data.url && $('impDlg').open) return;
+  const run = () => openImport(e.data.data);
+  settings ? run() : settingsReady.then(run);
+});
+if (window.opener) { try { window.opener.postMessage({ type: 'blaswa-ready' }, '*'); } catch { /* tidak dibuka dari Shopee */ } }
 
 // ---------- Belajar ----------
 let learn = { faq: [], unanswered: [], suggestions: [] };
 async function loadLearn() {
-  learn = await api('/api/learn');
+  learn = await api('/api/learn'); faqCache = learn.faq;
   $('unansweredList').innerHTML = learn.unanswered.map((u) => `<div class="item">
       <div class="q">"${esc(u.text)}"</div>
-      <div class="muted">${u.count}x ditanyakan · terakhir ${fmtTime(u.lastAt)}</div>
-      <div class="acts"><button class="btn" data-ans="${esc(u.id)}">Tulis jawaban</button><button class="btn ghost" data-skip="${esc(u.id)}">Abaikan</button></div>
-    </div>`).join('') || '<p class="muted">Belum ada. Bagus, bot paham semua pesan 👍</p>';
+      <div class="muted small">${u.count}× ditanyakan · terakhir ${fmtTime(u.lastAt)}</div>
+      <div class="acts"><button class="btn sm pri" data-ans="${esc(u.id)}">Tulis jawaban</button><button class="btn sm" data-skip="${esc(u.id)}">Abaikan</button></div>
+    </div>`).join('') || '<p class="muted small">Belum ada. Bot paham semua pesan sejauh ini.</p>';
   $('suggestList').innerHTML = learn.suggestions.map((s) => `<div class="item">
-      <div class="muted">Pembeli ${esc(s.phone)} · ${fmtTime(s.at)}</div>
+      <div class="muted small">+${esc(s.phone)} · ${fmtTime(s.at)}</div>
       <div class="q">"${esc(s.question)}"</div>
-      <div class="bubble admin" style="max-width:100%;margin:6px 0">${esc(s.answer)}</div>
+      <div class="b admin" style="max-width:100%;margin:6px 0;align-self:auto">${esc(s.answer)}</div>
       <div>${(s.keywords || []).map((k) => `<span class="kw">${esc(k)}</span>`).join('')}</div>
-      <div class="acts"><button class="btn" data-sug="${esc(s.id)}">Simpan jadi jawaban</button><button class="btn ghost" data-sugedit="${esc(s.id)}">Ubah dulu</button><button class="btn ghost" data-sugskip="${esc(s.id)}">Abaikan</button></div>
-    </div>`).join('') || '<p class="muted">Belum ada. Saat Anda membalas pembeli langsung dari HP (lead yang ditangani admin), balasannya muncul di sini.</p>';
+      <div class="acts"><button class="btn sm pri" data-sug="${esc(s.id)}">Simpan jadi jawaban</button><button class="btn sm" data-sugedit="${esc(s.id)}">Ubah dulu</button><button class="btn sm" data-sugskip="${esc(s.id)}">Abaikan</button></div>
+    </div>`).join('') || '<p class="muted small">Belum ada.</p>';
   $('faqList').innerHTML = learn.faq.map((f) => `<div class="item">
       ${f.question ? `<div class="q">${esc(f.question)}</div>` : ''}
       <div>${f.keywords.map((k) => `<span class="kw">${esc(k)}</span>`).join('')}</div>
       <div style="white-space:pre-wrap;margin-top:4px">${esc(f.answer)}</div>
-      <div class="acts"><button class="btn ghost" data-faq="${esc(f.id)}">Ubah</button></div>
-    </div>`).join('') || '<p class="muted">Buku Jawaban masih kosong.</p>';
+      <div class="acts"><button class="btn sm" data-faq="${esc(f.id)}">Ubah</button></div>
+    </div>`).join('') || '<p class="muted small">Masih kosong. Mulai dari pertanyaan yang paling sering: bahan, ukuran, garansi, jam kirim.</p>';
 }
 let faqEditing = {};
 function openFaq(init = {}) {
@@ -603,7 +1091,7 @@ $('fqDelete').onclick = async () => {
   await api(`/api/learn/faq/${faqEditing.id}/hapus`, {}); $('faqDialog').close(); loadLearn();
 };
 $('belajar').onclick = async (e) => {
-  const t = e.target.dataset; if (!Object.keys(t).length) return;
+  const t = e.target.dataset; if (!t || !Object.keys(t).length) return;
   try {
     if (t.ans) { const u = learn.unanswered.find((x) => x.id === t.ans); openFaq({ question: u.text, keywords: [], fromUnanswered: u.id }); return; }
     if (t.skip) await api(`/api/learn/unanswered/${t.skip}/hapus`, {});
@@ -613,8 +1101,60 @@ $('belajar').onclick = async (e) => {
     if (t.sug) await api('/api/learn/faq', { question: s.question, keywords: s.keywords, answer: s.answer, fromSuggestion: s.id });
     if (t.sugskip) await api(`/api/learn/suggestions/${t.sugskip}/hapus`, {});
     loadLearn(); refreshState();
-  } catch (err) { alert(err.message); }
+  } catch (err) { toast(err.message); }
 };
+
+// ---------- Iklan ----------
+async function loadIklan() {
+  const r = await api('/api/iklan');
+  waNumber = r.number;
+  $('camps').querySelectorAll('tr').forEach((tr) => tr.dispatchEvent(new Event('input')));
+  $('srcRows').innerHTML = r.stats.map((s) => `<tr><td>${s.type === 'ctwa' ? '<span class="tag ad">Iklan</span> ' : s.type === 'link' ? '<span class="tag">Link</span> ' : ''}${esc(s.label)}</td>
+    <td class="num">${s.leads}</td><td class="num">${s.closing}</td><td class="num">${s.leads ? Math.round((s.closing / s.leads) * 100) : 0}%</td></tr>`).join('')
+    || '<tr><td colspan="4" class="muted">Belum ada pembeli.</td></tr>';
+}
+
+// ---------- Blast ----------
+let blastDirty = false;
+async function loadBlast() {
+  const f = await api('/api/blast');
+  if (!blastDirty) { $('blastList').value = f.list; $('blastMessage').value = f.message; }
+  updateBlastPreview();
+  renderBlastState((await api('/api/state')).blast, $('blastState'));
+}
+function updateBlastPreview() {
+  const lines = $('blastList').value.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#'));
+  $('blastCount').textContent = `${lines.length} nomor`;
+  const name = (lines[0] || '').split(/[,;\t]/).slice(1).join(' ').trim() || 'Kak';
+  $('blastPreview').textContent = $('blastMessage').value
+    .replace(/\{nama\}/gi, name).replace(/\{([^{}]*\|[^{}]*)\}/g, (_, o) => o.split('|')[0]).replace(/Kak Kak/g, 'Kak') || '(pesan masih kosong)';
+}
+$('blastList').oninput = () => { blastDirty = true; updateBlastPreview(); };
+$('blastMessage').oninput = () => { blastDirty = true; updateBlastPreview(); };
+async function saveBlast(msgEl) {
+  await api('/api/blast', { list: $('blastList').value, message: $('blastMessage').value });
+  blastDirty = false;
+  return save(msgEl);
+}
+$('blastSave').onclick = async () => { try { if (await saveBlast($('blastSaveMsg'))) loadBlast(); } catch (e) { flash($('blastSaveMsg'), e.message, false); } };
+$('blastStart').onclick = async () => {
+  try {
+    if (!(await saveBlast($('blastMsg')))) return;
+    const r = await api('/api/blast/start', {}); flash($('blastMsg'), r.message); renderBlastState(r.status, $('blastState'));
+  } catch (e) { flash($('blastMsg'), e.message, false); }
+};
+$('blastStop').onclick = async () => { const r = await api('/api/blast/stop', {}); flash($('blastMsg'), 'Blast dihentikan.'); renderBlastState(r.status, $('blastState')); };
+
+// ---------- Mulai ----------
+const settingsReady = api('/api/settings').then(fillSettings);
+go(location.hash.slice(1) || 'inbox');
+refreshState();
+setInterval(refreshState, 5000);
+setInterval(() => {
+  if ($('inbox').classList.contains('on')) loadInbox();
+  else api('/api/inbox').then((c) => { const u = c.reduce((a, x) => a + (x.unread || 0), 0); $('nUnread').hidden = !u; $('nUnread').textContent = u; }).catch(() => {});
+}, 3000);
+setInterval(() => { if ($('blast').classList.contains('on')) api('/api/state').then((s) => renderBlastState(s.blast, $('blastState'))).catch(() => {}); }, 5000);
 </script>
 </body>
 </html>

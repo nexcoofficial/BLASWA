@@ -19,6 +19,26 @@ export function messageText(message) {
   return null; // stiker, status, reaksi, dll. diabaikan
 }
 
+// Info iklan Click-to-WhatsApp: WhatsApp menyisipkan externalAdReply di
+// contextInfo pesan pertama dari pembeli yang mengklik iklan.
+export function adInfo(message) {
+  if (!message) return null;
+  const m = message.ephemeralMessage?.message || message.viewOnceMessage?.message || message;
+  for (const v of Object.values(m)) {
+    const ctx = v && typeof v === 'object' ? v.contextInfo : null;
+    const ad = ctx?.externalAdReply;
+    if (ad && (ad.sourceType === 'ad' || ctx.conversionSource || ad.ctwaClid || ad.sourceId)) {
+      return { title: ad.title || null, sourceId: ad.sourceId || null, sourceUrl: ad.sourceUrl || null };
+    }
+  }
+  return null;
+}
+
+export function hasImage(message) {
+  const m = message?.ephemeralMessage?.message || message?.viewOnceMessage?.message || message;
+  return Boolean(m?.imageMessage);
+}
+
 const isPn = (jid) => typeof jid === 'string' && jid.endsWith('@s.whatsapp.net');
 
 // Ubah satu pesan masuk Baileys jadi { id, from, jid, text, profileName, now, fromMe }.
@@ -43,6 +63,8 @@ export async function toIncoming(msg, { getPNForLID } = {}) {
     text,
     fromMe: Boolean(key.fromMe),
     profileName: msg.pushName || null,
+    ad: adInfo(msg.message),
+    hasImage: hasImage(msg.message),
     now: msg.messageTimestamp ? Number(msg.messageTimestamp) * 1000 : Date.now(),
   };
 }

@@ -15,18 +15,32 @@ export const business = {
   // keywords: kata lain yang dipakai pembeli untuk menyebut produk ini
   products: [
     {
-      id: '1', name: 'Tas Ransel Kanvas', price: 149000, image: '', stock: null,
+      id: '1', name: 'Tas Ransel Kanvas', price: 149000, cost: null, tiers: [], image: '', stock: null, source: null,
       desc: 'Muat laptop 14 inci, bahan kanvas tebal',
       variants: [{ name: 'Hitam', price: null, stock: null }, { name: 'Coklat', price: null, stock: null }],
       keywords: ['ransel', 'backpack'],
     },
     {
-      id: '2', name: 'Tas Selempang Mini', price: 89000, image: '', stock: null,
+      id: '2', name: 'Tas Selempang Mini', price: 89000, cost: null, tiers: [], image: '', stock: null, source: null,
       desc: 'Ringan, cukup untuk HP dan dompet',
       variants: [],
       keywords: ['selempang', 'sling'],
     },
   ],
+
+  // TEBAKAN: aturan margin untuk harga otomatis (dipakai saat impor Shopee /
+  // tombol "Hitung dari modal"). Harga = modal x jumlah + margin, dibulatkan ke atas.
+  // Contoh modal Rp20.000: 1 pcs Rp120.000, 2 pcs Rp190.000, 3 pcs Rp250.000.
+  marginRules: [
+    { qty: 1, margin: 100000 },
+    { qty: 2, margin: 150000 },
+    { qty: 3, margin: 190000 },
+  ],
+
+  // Link wa.me untuk iklan (menu Iklan & Link). Pembeli yang datang lewat link ini
+  // ditandai kodenya, supaya kelihatan iklan mana yang menghasilkan closing.
+  // Pembeli dari iklan Click-to-WhatsApp (CTWA) Meta ditandai otomatis.
+  campaigns: [],
 
   // TEBAKAN: diskon maksimal yang boleh ditawarkan bot saat nego (persen).
   // Kalau pelanggan masih minta lebih murah, bot oper ke admin.
