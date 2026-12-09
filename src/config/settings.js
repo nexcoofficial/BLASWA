@@ -92,7 +92,7 @@ function cleanProduct(p, i) {
   const source = p?.source?.url ? { type: String(p.source.type || 'link').slice(0, 20), url: str(p.source.url, `Link ${label}`, { max: 500 }) } : null;
   return {
     id: String(i + 1),
-    name: str(p?.name, `Nama ${label}`, { max: 120 }),
+    name: str(String(p?.name ?? '').slice(0, 120), `Nama ${label}`, { max: 120 }),
     // Harga 1 pcs ikut harga bertingkat kalau ada
     price: one ? one.price : num(p?.price, `Harga ${label}`, { min: 1 }),
     cost: optNum(p?.cost, `Modal ${label}`),
