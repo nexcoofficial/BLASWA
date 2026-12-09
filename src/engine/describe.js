@@ -1,0 +1,145 @@
+// Merapikan data produk hasil impor dan menjawab pertanyaan pembeli dari detail
+// produk, tanpa AI: cukup mencocokkan kata. Dipakai server, bot, dan halaman
+// pengaturan (lewat /describe.js), jadi file ini tidak boleh mengimpor apa pun.
+
+// ---------- Varian ----------
+
+// Tombol "Share on Messenger" dll. yang ikut terbaca sebagai varian oleh tombol bookmark lama
+const SHARE = /^(share on|bagikan ke|bagikan di)\s+[\p{L}]+\s*(\/\s*)?/iu;
+const JUNK_VARIANT = /^(share on|bagikan)\b/i;
+
+export function cleanVariantName(name) {
+  return String(name || '').replace(SHARE, '').replace(/\s+/g, ' ').trim();
+}
+
+// Bersihkan nama varian, buang yang kosong/sampah, gabungkan yang namanya sama
+export function cleanVariants(list = []) {
+  const seen = new Set();
+  const out = [];
+  for (const v of list || []) {
+    const name = cleanVariantName(v?.name);
+    if (!name || JUNK_VARIANT.test(name)) continue;
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ ...v, name });
+  }
+  return out;
+}
+
+// "Hitam / L", "Hitam / XL", "Navy / L" -> ["Hitam, Navy", "L, XL"]
+export function variantGroups(variants = []) {
+  const groups = [];
+  for (const v of variants) {
+    String(v.name || '').split(/\s*\/\s*/).forEach((part, i) => {
+      if (!part) return;
+      groups[i] ||= [];
+      if (!groups[i].includes(part)) groups[i].push(part);
+    });
+  }
+  return groups.filter((g) => g.length);
+}
+
+// ---------- Deskripsi ----------
+
+const SEO = /(harga murah di shopee|gratis ongkir|promo cod|cashback|cek review|beli .* di shopee|shopee)/i;
+const SHOUT = (l) => l.length > 25 && l === l.toUpperCase() && /[A-Z]/.test(l);
+
+function sentenceCase(l) {
+  if (!SHOUT(l)) return l;
+  const s = l.toLowerCase();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+// Baris-baris detail yang bersih: tanpa hashtag, tanpa teks iklan Shopee, tanpa simbol hias
+export function detailLines(text) {
+  return String(text || '')
+    .replace(/\r/g, '')
+    .split(/\n+/)
+    .map((l) => l.replace(/^[\s\-•*▪●◆◇►▶✓✔✅☑️⭐✨🔥👉➡️➤>]+/u, '').replace(/\s+/g, ' ').trim())
+    .filter((l) => l && !/^#/.test(l) && !SEO.test(l) && !/^(#\S+\s*)+$/.test(l));
+}
+
+// Detail lengkap yang disimpan (dipakai bot menjawab pertanyaan)
+export function cleanDetail(text, max = 3000) {
+  return detailLines(text).join('\n').slice(0, max);
+}
+
+// Kata yang menandai baris berisi keterangan penting
+const SPEC = /\b(bahan|material|kain|ukuran|size|lingkar|ld|pb|panjang|lebar|tinggi|berat|isi|kapasitas|warna|model|fitur|garansi|baterai|daya|cocok|tersedia|all ?size|fit to|bisa dipakai|ringan|adem|tebal|tipis|elastis|anti|tahan|waterproof)\b/i;
+const HEADER = /^(keunggulan|deskripsi|spesifikasi|detail|informasi|catatan|note|keterangan|kelebihan)( produk)?\s*:?\s*$/i;
+
+// Keterangan singkat (2-4 baris) untuk dikirim di bawah foto
+export function shortDesc(text, name = '') {
+  const lines = detailLines(text).filter((l) => !HEADER.test(l));
+  const nameKey = String(name).toLowerCase().slice(0, 25);
+  const useful = lines.filter((l) => !(nameKey && l.toLowerCase().startsWith(nameKey)) && !SHOUT(l));
+  const picked = [];
+  // Baris judul seperti "Size chart:" tidak berguna tanpa isinya
+  for (const l of useful) {
+    if (picked.length >= 4) break;
+    if (SPEC.test(l) && l.length <= 160 && !/:\s*$/.test(l)) picked.push(l);
+  }
+  if (!picked.length) {
+    const first = useful.find((l) => l.length > 20) || lines.map(sentenceCase).find((l) => l.length > 20) || '';
+    const sentence = first.split(/(?<=[.!?])\s/)[0];
+    if (sentence) picked.push(sentence.length > 160 ? sentence.slice(0, 157).replace(/\s\S*$/, '') + '…' : sentence);
+  }
+  return picked.map((l) => (l.length > 160 ? l.slice(0, 157).replace(/\s\S*$/, '') + '…' : l)).join('\n').slice(0, 600);
+}
+
+// ---------- Menjawab pertanyaan pembeli dari detail produk ----------
+
+// Topik pertanyaan -> kata yang dicari di detail
+const TOPICS = [
+  { ask: /\b(bahan|bahannya|material|kain|kainnya|terbuat)\b/, find: /\b(bahan|material|kain|katun|cotton|polyester|linen|toyobo|wolfis|rayon|kulit|plastik|abs|stainless|besi|kayu|silikon)\b/i },
+  { ask: /\b(ukuran|ukurannya|size|sizenya|lingkar|ld|panjang|lebar|muat|fit|kebesaran|kekecilan|cm|tinggi|berat badan|bb)\b/, find: /\b(ukuran|size|lingkar|ld|pb|panjang|lebar|tinggi|cm|all ?size|fit|bb|berat badan|[sml]\s*[:=]|x{0,3}l\s*[:=])\b/i },
+  { ask: /\b(berat|beratnya|gram|kg)\b/, find: /\b(berat|gram|gr|kg)\b/i },
+  { ask: /\b(tebal|tipis|nerawang|transparan|panas|adem|gerah|melar|luntur|kusut)\b/, find: /\b(tebal|tipis|nerawang|adem|panas|sejuk|nyaman|melar|elastis|luntur|kusut|lembut|ringan)\b/i },
+  { ask: /\b(garansi|rusak|awet|tahan)\b/, find: /\b(garansi|awet|tahan|kuat)\b/i },
+  { ask: /\b(baterai|batre|cas|charge|daya|watt|volt)\b/, find: /\b(baterai|battery|cas|charge|usb|daya|watt|volt|mah)\b/i },
+  { ask: /\b(cara pakai|cara pemakaian|cara menggunakan|pakainya|gimana pakai)\b/, find: /\b(cara|pemakaian|penggunaan|gunakan|pakai)\b/i },
+  { ask: /\b(isi|isinya|dapat apa|dapet apa|kelengkapan|paket)\b/, find: /\b(isi|kelengkapan|paket|termasuk|sudah dapat|free|bonus)\b/i },
+  { ask: /\b(cocok|buat siapa|untuk siapa|anak|dewasa|cowok|cewek|pria|wanita|remaja)\b/, find: /\b(cocok|untuk|pria|wanita|anak|dewasa|remaja|unisex)\b/i },
+  { ask: /\b(model|modelnya|motif|kerah|lengan|bentuk)\b/, find: /\b(model|motif|kerah|lengan|bentuk|desain|design)\b/i },
+];
+
+// Pertanyaan jelas, dan nada bertanya yang lebih longgar (dipakai kalau topiknya jelas)
+const STRONG = /\?|\b(apa|apakah|berapa|brp|gimana|gmn|bagaimana|\w+kah)\b/;
+const SOFT = /nya\b|\b(gak|ga|nggak|ngga|tidak|kak|min|gan|sis|dong|ya)\b/;
+const STOP = new Set('yang dan atau ini itu ada apa apakah berapa gimana bagaimana bisa kak min mas mbak gan sis dong ya ga gak nggak tidak sudah udah mau saya aku kalau kalo nya buat untuk dengan di ke dari pada juga lagi sih nih deh aja saja the for'.split(' '));
+
+// Pertanyaan tentang produk yang sedang dibahas -> kalimat jawaban, atau null
+export function answerFromDetail(question, product) {
+  if (!product) return null;
+  const q = ` ${String(question || '').toLowerCase().replace(/[^\p{L}\p{N}?]+/gu, ' ')} `;
+  const strong = STRONG.test(q);
+  if (!strong && !SOFT.test(q)) return null;
+  const lines = detailLines(`${product.detail || ''}\n${product.desc || ''}`).filter((l) => !HEADER.test(l) && !SHOUT(l));
+
+  // Warna / varian: jawab dari daftar varian
+  if ((strong || /\bada\b/.test(q)) && /\b(warna|warnanya|varian|variannya|pilihan|pilihannya|ready apa)\b/.test(q) && (product.variants || []).length) {
+    const groups = variantGroups((product.variants || []).filter((v) => v.stock !== 0));
+    if (groups.length) return `Pilihan yang tersedia: ${groups.map((g) => g.join(', ')).join(' · ')}`;
+  }
+
+  if (!lines.length) return null;
+  const hits = new Set();
+  for (const t of TOPICS) {
+    if (!t.ask.test(q)) continue;
+    for (const l of lines) if (t.find.test(l)) hits.add(l);
+  }
+  if (!hits.size && strong) {
+    // Cocokkan kata penting dari pertanyaan dengan baris detail
+    const words = q.split(/\s+/).filter((w) => w.length >= 4 && !STOP.has(w) && !/^\d+$/.test(w));
+    if (!words.length) return null;
+    const scored = lines
+      .map((l) => ({ l, s: words.filter((w) => l.toLowerCase().includes(w)).length }))
+      .filter((x) => x.s > 0)
+      .sort((a, b) => b.s - a.s);
+    if (!scored.length || (words.length > 2 && scored[0].s < 2)) return null;
+    scored.slice(0, 2).forEach((x) => hits.add(x.l));
+  }
+  const out = [...hits].slice(0, 4).map((l) => (l.length > 200 ? l.slice(0, 197).replace(/\s\S*$/, '') + '…' : l));
+  return out.length ? out.join('\n') : null;
+}

@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { business } from './business.js';
+import { cleanVariants } from '../engine/describe.js';
 
 export const EDITABLE_KEYS = [
   'storeName', 'botName', 'products', 'maxDiscountPercent', 'maxNegoRounds',
@@ -36,6 +37,7 @@ const words = (v) => (Array.isArray(v) ? v : String(v || '').split(/[,\n]/))
   .map((k) => String(k).trim().toLowerCase()).filter(Boolean);
 // Nama file foto produk: hanya huruf/angka/-/_ dan .jpg/.png/.webp (tidak boleh keluar folder)
 const IMAGE_RE = /^[a-z0-9_-]{1,80}\.(jpg|jpeg|png|webp)$/i;
+const VIDEO_RE = /^[a-z0-9_-]{1,80}\.mp4$/i;
 
 // ID produk tetap walau produk lain dihapus, supaya pembeli yang sedang memesan
 // dan produk blast tidak tertukar. Produk baru dapat nomor setelah yang terbesar.
@@ -52,11 +54,17 @@ function stableIds(raw, products) {
   return products;
 }
 
+function videoName(v, label) {
+  const s = String(v || '').trim();
+  if (s && !VIDEO_RE.test(s)) throw new Error(`Video ${label} tidak valid`);
+  return s;
+}
+
 function cleanProduct(p, i) {
   const label = `produk ${i + 1}`;
   const image = String(p?.image || '').trim();
   if (image && !IMAGE_RE.test(image)) throw new Error(`Foto ${label} tidak valid`);
-  const variants = list(p?.variants || [], `Pilihan ${label}`)
+  const variants = cleanVariants(list(p?.variants || [], `Pilihan ${label}`))
     .filter((v) => String(v?.name ?? '').trim())
     .map((v, j) => {
       const vImage = String(v.image || '').trim();
@@ -92,6 +100,8 @@ function cleanProduct(p, i) {
     image,
     stock: optNum(p?.stock, `Stok ${label}`),
     desc: str(p?.desc, `Keterangan ${label}`, { max: 600, required: false }),
+    detail: str(p?.detail, `Detail ${label}`, { max: 3000, required: false }),
+    video: videoName(p?.video, label),
     variants: variants.slice(0, 40),
     keywords: words(p?.keywords).slice(0, 20),
     source,

@@ -9,6 +9,7 @@
 // (image = nama file di data/produk/).
 
 import { business, formatRupiah } from '../config/business.js';
+import { answerFromDetail } from './describe.js';
 import { detectIntents, pickVariant, normalize } from './intents.js';
 import { matchFaq } from './learn.js';
 import { priceFor, sortedTiers } from './pricing.js';
@@ -315,6 +316,29 @@ export function handleMessage(lead, text, now = Date.now()) {
     }
   }
 
+  // Pertanyaan tentang produk (bahan, ukuran, warna, model...): dijawab dari
+  // detail produk yang sedang dibahas, lalu lanjut ke langkah berikutnya
+  if (productQaAllowed(lead, text, d)) {
+    const blastP = isFirst && lead.blastProductId ? products().find((x) => x.id === lead.blastProductId) : null;
+    const p = (productId && products().find((x) => x.id === productId)) || blastP || productOf(lead);
+    const answer = answerFromDetail(text, p);
+    if (answer) {
+      lead.confused = 0;
+      if (lead.stage === STAGE.NEW || lead.stage === STAGE.LOST || lead.stage === STAGE.ASK_NAME) {
+        lead.blastProductId = null;
+        lead.stage = STAGE.OFFER;
+        if (!isFirst || !blastP) out.replies.push(greeting());
+        out.replies.push(answer);
+        return chooseProduct(lead, { ...d, productId: p.id }, out, now);
+      }
+      const next = stagePrompt(lead);
+      out.replies.push(next ? `${answer}
+
+${next}` : answer);
+      return finish(out, now);
+    }
+  }
+
   switch (lead.stage) {
     case STAGE.NEW:
     case STAGE.LOST:
@@ -477,6 +501,16 @@ export function handleMessage(lead, text, now = Date.now()) {
 // Kapan Buku Jawaban boleh menjawab: bukan saat pembeli sedang memilih produk,
 // mengirim angka, membayar, nego, atau menolak. Di tahap isian (nama, alamat)
 // hanya kalau pesannya berupa pertanyaan.
+function productQaAllowed(lead, text, d) {
+  if (d.number != null || d.quantity) return false;
+  if (['paid', 'nego', 'reject', 'optout', 'ongkir', 'cod'].some((i) => d.intents.has(i))) return false;
+  if (/\b(harga|hrg|price|katalog|pricelist|diskon|potongan|ongkir|transfer|rekening)\b/i.test(text)) return false;
+  if ([STAGE.ASK_ADDRESS, STAGE.ASK_PROVINCE].includes(lead.stage) && !String(text).includes('?')) return false;
+  // Lagi memilih varian dan yang disebut memang nama varian: biarkan alur varian
+  if (lead.stage === STAGE.ASK_VARIANT && pickVariant(d.norm, availableVariants(productOf(lead)))) return false;
+  return true;
+}
+
 function faqAllowed(lead, text, d) {
   if (!(business.faq || []).length) return false;
   if (d.productId || d.number != null || d.quantity) return false;

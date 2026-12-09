@@ -20,7 +20,7 @@ test('pengaturan: validasi menolak isian salah dengan pesan jelas', () => {
   assert.throws(() => validateSettings({ ...original, products: [{ name: 'A', price: 1, image: '../x.jpg' }] }), /Foto produk 1/);
   const p = validateSettings({ ...original, products: [{ name: 'Kaos', price: '75.000', stock: '', keywords: 'kaos, tshirt', variants: [{ name: 'XL', price: '', stock: '3' }, { name: '' }] }] }).products[0];
   assert.deepEqual(p, {
-    id: '1', name: 'Kaos', price: 75000, cost: null, tiers: [], image: '', stock: null, desc: '',
+    id: '1', name: 'Kaos', price: 75000, cost: null, tiers: [], image: '', stock: null, desc: '', detail: '', video: '',
     variants: [{ name: 'XL', price: null, cost: null, stock: 3, image: '' }], keywords: ['kaos', 'tshirt'], source: null,
   });
   const t = validateSettings({ ...original, products: [{ name: 'Kaos', price: 1, tiers: [{ qty: 2, price: '190.000' }, { qty: 1, price: 120000 }, { qty: 2, price: 5 }] }] }).products[0];
@@ -184,4 +184,20 @@ test('produk dihapus: ID produk lain tetap, produk baru dapat ID baru', async ()
   const prod = (id, name) => ({ id, name, price: 10000, variants: [], keywords: [] });
   const out = validateSettings({ ...base, products: [prod('2', 'B'), prod('3', 'C'), prod('', 'Baru')] });
   assert.deepEqual(out.products.map((p) => p.id), ['2', '3', '4']);
+});
+
+test('video produk: hanya MP4, disimpan di folder produk', async () => {
+  await withServer(async (base) => {
+    const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(100)]);
+    const ok = await fetch(base + '/api/produk/video', { method: 'POST', headers: { 'Content-Type': 'video/mp4' }, body: mp4 });
+    const j = await ok.json();
+    assert.equal(ok.status, 200);
+    assert.match(j.video, /^v[a-z0-9]+\.mp4$/);
+    const got = await fetch(base + '/foto/' + j.video);
+    assert.equal(got.headers.get('content-type'), 'video/mp4');
+    const bad = await fetch(base + '/api/produk/video', { method: 'POST', headers: { 'Content-Type': 'video/mp4' }, body: Buffer.from('bukan video sama sekali') });
+    assert.equal(bad.status, 400);
+    const form = await fetch(base + '/api/produk/video', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: 'x' });
+    assert.equal(form.status, 415);
+  });
 });

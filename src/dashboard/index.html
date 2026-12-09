@@ -399,11 +399,13 @@
           <p class="sub"><code>{nama}</code> diganti nama dari daftar. <code>{Halo|Hai}</code> dipilih acak. <code>{produk}</code> dan <code>{harga}</code> diisi dari produk yang dipilih.</p>
           <label class="f">Produk yang dikirim</label>
           <select id="blastProduct" autocomplete="off"></select>
+          <label class="f">Kirim</label>
+          <select id="blastMedia" autocomplete="off"><option value="foto">Foto + pesan</option><option value="video">Video + pesan</option><option value="keduanya">Foto + pesan, lalu video</option></select>
           <p class="muted small" style="margin-top:4px">Foto produk dikirim dengan pesan ini sebagai keterangan. Kalau penerima membalas, bot langsung melayani produk ini (tanya varian, jumlah, alamat).</p>
           <div class="bar" style="margin:8px 0"><button class="btn" id="blastAuto" type="button">✨ Buat pesan otomatis</button><span class="muted small">Klik lagi untuk versi lain. Tetap bisa diedit.</span></div>
           <textarea id="blastMessage" style="min-height:150px" autocomplete="off"></textarea>
           <label class="f">Contoh hasil</label>
-          <div class="b bot" style="max-width:100%"><img id="blastPhoto" alt="" style="display:none;max-width:220px;border-radius:8px;margin-bottom:6px"><div id="blastPreview"></div></div>
+          <div class="b bot" style="max-width:100%"><img id="blastPhoto" alt="" style="display:none;max-width:220px;border-radius:8px;margin-bottom:6px"><video id="blastVideo" controls preload="metadata" style="display:none;max-width:220px;border-radius:8px;margin-bottom:6px"></video><p id="blastMediaNote" class="small" style="display:none;color:#9a3412;margin:0 0 6px"></p><div id="blastPreview"></div></div>
         </div>
       </div>
       <div class="box">
@@ -487,7 +489,8 @@
       <div><label class="f">Harga modal (dari seller) <small id="impRange"></small></label><input id="impCost" type="number" min="0" autocomplete="off"></div>
       <div><label class="f">Kata kunci <small>sebutan pembeli, pisahkan koma</small></label><input id="impKw" autocomplete="off"></div>
     </div>
-    <label class="f">Keterangan singkat <small>dikirim di bawah foto, ringkas saja</small></label><textarea id="impDesc" style="min-height:70px" autocomplete="off"></textarea>
+    <label class="f">Keterangan singkat <small>dikirim di bawah foto, dibuat otomatis dari detail</small></label><textarea id="impDesc" style="min-height:70px" autocomplete="off"></textarea>
+    <label class="f">Detail produk <small>bahan, ukuran, dll. Dipakai bot menjawab pertanyaan pembeli, tidak dikirim utuh</small></label><textarea id="impDetail" style="min-height:110px" autocomplete="off"></textarea>
     <label class="f">Foto utama <small>pilih satu</small></label>
     <div class="imgs" id="impImgs"></div>
     <div class="sec"><div class="sec-h"><b>Varian</b><small>harga jual dihitung dari modal varian + margin 1 pcs</small></div>
@@ -515,6 +518,8 @@
 <dialog id="lightbox" onclick="lightbox.close()"><img id="lbImg" alt=""></dialog>
 
 <script>
+// Perapi deskripsi & varian (file yang sama dipakai bot)
+const describeLib = import('/describe.js');
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rupiah = (n) => (n == null || n === '' ? '-' : 'Rp' + Number(n).toLocaleString('id-ID'));
@@ -798,6 +803,13 @@ function varRow(v = {}) {
   tr.querySelector('.x').onclick = () => tr.remove();
   return tr;
 }
+function setVideo(card, name) {
+  card.dataset.video = name || '';
+  const v = card.querySelector('.pvid');
+  v.hidden = !name;
+  if (name) v.src = photoUrl(name); else v.removeAttribute('src');
+  card.querySelector('.vdel').hidden = !name;
+}
 function setPhoto(card, name) {
   card.dataset.image = name || '';
   const ph = card.querySelector('.photo');
@@ -842,6 +854,10 @@ function prodCard(p = {}, open = false) {
           <div class="photo">Belum ada foto</div>
           <input type="file" accept="image/*" hidden>
           <div class="bar" style="margin-top:8px"><button class="btn sm phup">Pilih foto</button><button class="btn sm bad phdel" hidden>Hapus</button></div>
+          <label class="f">Video <small>MP4, maks 16 MB, untuk blast</small></label>
+          <video class="pvid" controls preload="metadata" hidden style="width:100%;border-radius:8px;background:#000;max-height:220px"></video>
+          <input type="file" class="vfile" accept="video/mp4" hidden>
+          <div class="bar"><button class="btn sm vup" type="button">Pilih video</button><button class="btn sm bad vdel" type="button" hidden>Hapus video</button><span class="small muted vmsg"></span></div>
         </div>
         <div>
           <label class="f" style="margin-top:0">Nama produk</label><input class="p-name" value="${esc(p.name)}" autocomplete="off">
@@ -850,7 +866,8 @@ function prodCard(p = {}, open = false) {
             <div><label class="f">Harga jual 1 pcs</label><input class="p-price num" type="number" min="1" value="${esc(p.price)}" autocomplete="off"></div>
             <div><label class="f">Stok <small>kosong = tak dihitung</small></label><input class="p-stock num" type="number" min="0" value="${esc(p.stock)}" autocomplete="off"></div>
           </div>
-          <label class="f">Keterangan singkat <small>dikirim di bawah foto</small></label><textarea class="p-desc" style="min-height:60px" autocomplete="off">${esc(p.desc)}</textarea>
+          <label class="f">Keterangan singkat <small>dikirim di bawah foto</small> <button class="btn sm autoD" type="button" style="margin-left:6px">✨ Buat dari detail</button></label><textarea class="p-desc" style="min-height:60px" autocomplete="off">${esc(p.desc)}</textarea>
+          <label class="f">Detail produk <small>bahan, ukuran, dll. Bot menjawab pertanyaan pembeli dari sini</small></label><textarea class="p-detail" style="min-height:90px" autocomplete="off" placeholder="Bahan: ...&#10;Ukuran: M (LD 100 cm), L (LD 104 cm)&#10;Model: ...">${esc(p.detail || '')}</textarea>
           <label class="f">Kata kunci <small>sebutan pembeli, pisahkan koma</small></label><input class="p-kw" value="${esc((p.keywords || []).join(', '))}" autocomplete="off">
           ${p.source?.url ? `<p class="small muted" style="margin:8px 0 0">Sumber: <a href="${esc(p.source.url)}" target="_blank" rel="noopener">${esc(p.source.url.replace(/^https?:\/\//, '').slice(0, 60))}</a></p>` : ''}
         </div>
@@ -878,6 +895,12 @@ function prodCard(p = {}, open = false) {
     if (m1 != null) d.querySelectorAll('.vars tr').forEach((r) => { const c = +r.querySelector('.v-cost').value; if (c && c !== cost) r.querySelector('.v-price').value = roundUp(c + m1); });
     prodSummary(d);
   };
+  d.querySelector('.autoD').onclick = async () => {
+    const D = await describeLib;
+    const detail = d.querySelector('.p-detail').value;
+    if (!detail.trim()) { toast('Isi dulu Detail produk, lalu klik lagi'); return; }
+    d.querySelector('.p-desc').value = D.shortDesc(detail, d.querySelector('.p-name').value);
+  };
   d.querySelector('.delP').onclick = async () => {
     if (!confirm('Hapus produk ini? Langsung terhapus dan tidak dipakai bot lagi.')) return;
     d.remove(); renumber();
@@ -885,7 +908,25 @@ function prodCard(p = {}, open = false) {
     if (await save(msg)) toast('Produk dihapus');
     else { toast('Gagal menghapus, lihat pesan di bawah daftar produk'); fillSettings(await api('/api/settings')); }
   };
-  const file = d.querySelector('input[type=file]');
+  const file = d.querySelector('input[type=file]:not(.vfile)');
+  const vfile = d.querySelector('.vfile');
+  setVideo(d, p.video || '');
+  d.querySelector('.vup').onclick = () => vfile.click();
+  d.querySelector('.vdel').onclick = async () => { setVideo(d, ''); if (await save(document.querySelector('#produk .savebar .msg'))) toast('Video dihapus'); };
+  vfile.onchange = async () => {
+    const f = vfile.files[0]; vfile.value = '';
+    if (!f) return;
+    if (f.size > 16 * 1024 * 1024) { toast('Video terlalu besar (maks 16 MB). Potong atau kecilkan dulu.'); return; }
+    const msg = d.querySelector('.vmsg'); msg.textContent = 'Mengunggah…';
+    try {
+      const res = await fetch('/api/produk/video', { method: 'POST', headers: { 'Content-Type': 'video/mp4' }, body: f });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error || 'Gagal mengunggah');
+      setVideo(d, j.video);
+      msg.textContent = '';
+      toast((await save(document.querySelector('#produk .savebar .msg'))) ? 'Video tersimpan' : 'Video terunggah, klik Simpan produk');
+    } catch (e) { msg.textContent = ''; toast(e.message); }
+  };
   d.querySelector('.phup').onclick = () => file.click();
   d.querySelector('.phdel').onclick = () => setPhoto(d, '');
   file.onchange = async () => {
@@ -904,8 +945,8 @@ function collectProducts() {
   return [...$('products').children].map((c) => ({
     id: c.dataset.id || '',
     name: c.querySelector('.p-name').value, price: c.querySelector('.p-price').value, cost: c.querySelector('.p-cost').value,
-    stock: c.querySelector('.p-stock').value, desc: c.querySelector('.p-desc').value,
-    keywords: c.querySelector('.p-kw').value, image: c.dataset.image || '',
+    stock: c.querySelector('.p-stock').value, desc: c.querySelector('.p-desc').value, detail: c.querySelector('.p-detail').value,
+    keywords: c.querySelector('.p-kw').value, image: c.dataset.image || '', video: c.dataset.video || '',
     source: c.dataset.source ? JSON.parse(c.dataset.source) : null,
     tiers: [...c.querySelectorAll('.tiers tr')].map((r) => ({ qty: r.querySelector('.t-q').value, price: r.querySelector('.t-p').value })),
     variants: [...c.querySelectorAll('.vars tr')].map((r) => ({ name: r.querySelector('.v-name').value, cost: r.querySelector('.v-cost').value, price: r.querySelector('.v-price').value, stock: r.querySelector('.v-stock').value, image: r.dataset.image || '' })),
@@ -1028,13 +1069,17 @@ function impRecalc() {
 $('impCost').addEventListener('input', impRecalc);
 $('impVars').addEventListener('input', (e) => { if (e.target.classList.contains('iv-cost')) impRecalc(); });
 
-function openImport(data) {
+async function openImport(data) {
+  const D = await describeLib;
+  data = { ...data, variants: D.cleanVariants(data.variants || []) };
   imp = data;
   go('produk');
-  $('impName').value = data.name || '';
+  $('impName').value = String(data.name || '').replace(/^jual\s+/i, '');
   $('impCost').value = data.cost || '';
   $('impRange').textContent = data.costMax && data.costMax !== data.cost ? `di Shopee ${rupiah(data.cost)} – ${rupiah(data.costMax)}` : '';
-  $('impDesc').value = String(data.desc || '').split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 4).join('\n').slice(0, 280);
+  const detail = D.cleanDetail(data.detail || data.desc || '');
+  $('impDetail').value = detail;
+  $('impDesc').value = D.shortDesc(detail, data.name);
   $('impKw').value = '';
   $('impImgs').innerHTML = (data.images || []).map((u, i) => `<label><input type="radio" name="impMain" value="${esc(u)}" ${i ? '' : 'checked'}><img src="${esc(u)}" alt="" referrerpolicy="no-referrer"></label>`).join('') || '<p class="muted small" style="grid-column:1/-1">Tidak ada foto terbaca. Tambahkan manual setelah disimpan.</p>';
   $('impVars').replaceChildren(...(data.variants || []).map((v) => impVarRow(v)));
@@ -1060,7 +1105,7 @@ $('impSave').onclick = async () => {
       const vImg = r.dataset.image ? await dl(r.dataset.image).catch(() => '') : '';
       variants.push({ name: r.querySelector('.iv-name').value, cost: r.querySelector('.iv-cost').value, price: r.querySelector('.iv-price').value, stock: r.dataset.soldOut ? 0 : '', image: vImg });
     }
-    const card = prodCard({ name, price, cost: $('impCost').value, tiers, image, desc: $('impDesc').value, keywords: $('impKw').value.split(','), variants, source: { type: 'shopee', url: imp.url } }, true);
+    const card = prodCard({ name, price, cost: $('impCost').value, tiers, image, desc: $('impDesc').value, detail: $('impDetail').value, keywords: $('impKw').value.split(','), variants, source: { type: 'shopee', url: imp.url } }, true);
     $('products').append(card); renumber();
     if (!(await save(document.querySelector('#produk .savebar .msg')))) throw new Error('Gagal menyimpan, cek pesan di bawah daftar produk');
     $('impDlg').close();
@@ -1175,6 +1220,7 @@ async function loadBlast() {
   const cur = blastDirty ? sel.value : f.productId;
   sel.replaceChildren(new Option('Tanpa produk (teks saja)', ''), ...settings.products.map((p) => new Option(p.name, p.id)));
   sel.value = cur || '';
+  if (!blastDirty) $('blastMedia').value = f.media || 'foto';
   if (!blastDirty) { $('blastList').value = f.list; $('blastMessage').value = f.message; }
   updateBlastPreview();
   renderBlastState((await api('/api/state')).blast, $('blastState'));
@@ -1185,13 +1231,21 @@ function updateBlastPreview() {
   const name = (lines[0] || '').split(/[,;\t]/).slice(1).join(' ').trim() || 'Kak';
   const p = (settings?.products || []).find((x) => x.id === $('blastProduct').value);
   const tiers = p?.tiers?.length ? p.tiers.map((t) => `${t.qty} pcs ${rupiah(t.price)}`).join(' · ') : rupiah(p?.price);
-  $('blastPhoto').style.display = p?.image ? '' : 'none';
-  if (p?.image) $('blastPhoto').src = photoUrl(p.image);
+  const media = $('blastMedia').value;
+  const showPhoto = p?.image && media !== 'video';
+  const showVideo = p?.video && media !== 'foto';
+  $('blastPhoto').style.display = showPhoto ? '' : 'none';
+  if (showPhoto) $('blastPhoto').src = photoUrl(p.image);
+  $('blastVideo').style.display = showVideo ? '' : 'none';
+  if (showVideo && !$('blastVideo').src.endsWith(p.video)) $('blastVideo').src = photoUrl(p.video);
+  const missing = p && media !== 'foto' && !p.video ? 'Produk ini belum punya video. Unggah di menu Produk, kalau tidak hanya foto/teks yang terkirim.' : '';
+  $('blastMediaNote').textContent = missing; $('blastMediaNote').style.display = missing ? '' : 'none';
   $('blastPreview').textContent = $('blastMessage').value
     .replace(/\{nama\}/gi, name).replace(/\{produk\}/gi, p?.name || '').replace(/\{harga\}/gi, p ? tiers : '').replace(/\{([^{}]*\|[^{}]*)\}/g, (_, o) => o.split('|')[0]).replace(/Kak Kak/g, 'Kak') || '(pesan masih kosong)';
 }
 $('blastList').oninput = () => { blastDirty = true; updateBlastPreview(); };
 $('blastMessage').oninput = () => { blastDirty = true; updateBlastPreview(); };
+$('blastMedia').onchange = () => { blastDirty = true; updateBlastPreview(); };
 $('blastProduct').onchange = () => {
   blastDirty = true;
   if (!$('blastMessage').value.trim()) $('blastMessage').value = autoBlastMessage();
@@ -1212,27 +1266,31 @@ function shortName(name) {
   return n;
 }
 function firstPoint(desc) {
-  const lines = String(desc || '').split(/\n+/).map((l) => l.replace(/^[-•*✓✔️\d.)\s]+/, '').trim())
-    .filter((l) => l.length > 15 && !/^(keunggulan|deskripsi|spesifikasi|detail)/i.test(l) && !/shopee|gratis ongkir|cashback/i.test(l));
-  let t = (lines[0] || '').split(/(?<=[.!?])\s/)[0];
-  if (t.length > 140) t = t.slice(0, 137).replace(/\s\S*$/, '') + '…';
-  return t;
+  // Ambil 1-2 baris keterangan singkat (sudah rapi dari detail produk)
+  const lines = String(desc || '').split(/\n+/).map((l) => l.trim()).filter((l) => l.length > 3);
+  return lines.slice(0, 2).join('\n');
+}
+function groupVariants(list) {
+  const groups = [];
+  for (const v of list) String(v.name || '').split(/\s*\/\s*/).forEach((part, i) => { if (part) { groups[i] ||= []; if (!groups[i].includes(part)) groups[i].push(part); } });
+  return groups.filter((g) => g.length);
 }
 function autoBlastMessage() {
   const p = (settings?.products || []).find((x) => x.id === $('blastProduct').value);
   if (!p) return '{Halo|Hai} Kak {nama} 👋\nKami dari ' + (settings?.storeName || 'toko kami') + '. Ada produk baru nih, mau saya kirimkan katalognya?';
   const nm = shortName(p.name);
   const point = firstPoint(p.desc);
-  const vars = (p.variants || []).filter((v) => v.stock !== 0).map((v) => v.name).slice(0, 8);
+  const groups = groupVariants((p.variants || []).filter((v) => v.stock !== 0));
+  const vars = groups.length ? [groups.map((g) => g.slice(0, 8).join(', ')).join(' · ')] : [];
   const styles = [
     () => [`{Halo|Hai|Permisi} Kak {nama} 👋`, `{Ada|Lagi ada} *${nm}* {nih|lho} 😊`, '',
-      point && `✨ ${point}`, vars.length && `🎨 Pilihan: ${vars.join(', ')}`, `💰 {harga}`, '',
+      point && point.split("\n").map((l) => `✨ ${l}`).join("\n"), vars.length && `🎨 Pilihan: ${vars.join(', ')}`, `💰 {harga}`, '',
       `{Mau saya kirimkan detailnya, Kak?|Minat, Kak? Balas *MAU* ya 🙏|Kalau minat, balas pesan ini ya Kak 😊}`],
     () => [`{Halo|Hai} Kak {nama} 😊`, `{Lagi cari|Butuh} ${nm.toLowerCase()}? {Pas banget|Kebetulan} kami ada stok {baru|terbaru}.`, '',
       point, vars.length && `Tersedia: ${vars.join(', ')}`, `Harga: {harga}`, '',
       `{Balas *MAU* kalau tertarik ya Kak|Mau dibantu pilih warna dan ukurannya, Kak?}`],
     () => [`{Permisi|Halo} Kak {nama} 🙏`, `Info {singkat|produk} dari ${settings?.storeName || 'kami'}:`, `*${nm}*`, '',
-      point && `👉 ${point}`, vars.length && `👉 Varian: ${vars.join(', ')}`, `👉 {harga}`, '',
+      point && point.split("\n").map((l) => `👉 ${l}`).join("\n"), vars.length && `👉 Varian: ${vars.join(', ')}`, `👉 {harga}`, '',
       `{Stok terbatas, mau diamankan satu, Kak?|Mau lihat foto lainnya, Kak?}`],
   ];
   const lines = styles[autoStyle++ % styles.length]().filter((l) => l !== false && l !== 0 && l != null);
@@ -1240,7 +1298,7 @@ function autoBlastMessage() {
 }
 $('blastAuto').onclick = () => { blastDirty = true; $('blastMessage').value = autoBlastMessage(); updateBlastPreview(); };
 async function saveBlast(msgEl) {
-  await api('/api/blast', { list: $('blastList').value, message: $('blastMessage').value, productId: $('blastProduct').value });
+  await api('/api/blast', { list: $('blastList').value, message: $('blastMessage').value, productId: $('blastProduct').value, media: $('blastMedia').value });
   blastDirty = false;
   return save(msgEl);
 }
