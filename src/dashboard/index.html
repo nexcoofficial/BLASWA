@@ -307,24 +307,32 @@
 
       <div class="box">
         <h2>Impor dari Shopee</h2>
-        <p class="sub">Ambil nama, foto, varian, dan harga seller dari halaman produk Shopee. Hasilnya draf yang bisa Anda cek dulu.</p>
-        <div class="grid" style="grid-template-columns: 1fr 1fr; align-items:start">
-          <div>
-            <b class="small">Pasang sekali</b>
-            <ol class="steps small">
-              <li>Tampilkan bookmark bar Chrome: tekan <code>Ctrl+Shift+B</code>.</li>
-              <li>Seret tombol ini ke bookmark bar: <a class="bm" id="bmLink" href="#" onclick="return false">Ambil ke BLASWA</a></li>
-            </ol>
-          </div>
-          <div>
-            <b class="small">Setiap impor</b>
-            <ol class="steps small">
-              <li>Buka halaman produk di shopee.co.id, tunggu sampai selesai dimuat.</li>
-              <li>Klik <b>Ambil ke BLASWA</b> di bookmark bar.</li>
-              <li>Halaman ini terbuka dengan draf produk. Cek, ubah, lalu simpan.</li>
-            </ol>
-          </div>
+        <p class="sub">Tempel link produk Shopee, lalu klik Ambil. Hasilnya draf (nama, foto, varian, harga seller) yang bisa Anda cek dan ubah sebelum disimpan.</p>
+        <div class="bar">
+          <input id="shopeeUrl" placeholder="https://shopee.co.id/... atau https://id.shp.ee/..." style="flex:1;min-width:260px" autocomplete="off">
+          <button class="btn pri" id="shopeeGo">Ambil</button>
         </div>
+        <p class="msg" id="shopeeMsg" style="margin:8px 0 0"></p>
+        <details style="margin-top:12px">
+          <summary class="small muted" style="cursor:pointer">Cara cadangan kalau link tidak terbaca</summary>
+          <div class="grid" style="grid-template-columns: 1fr 1fr; align-items:start; margin-top:10px">
+            <div>
+              <b class="small">Pasang sekali</b>
+              <ol class="steps small">
+                <li>Tampilkan bookmark bar Chrome: tekan <code>Ctrl+Shift+B</code>.</li>
+                <li>Seret tombol ini ke bookmark bar: <a class="bm" id="bmLink" href="#" onclick="return false">Ambil ke BLASWA</a></li>
+              </ol>
+            </div>
+            <div>
+              <b class="small">Setiap impor</b>
+              <ol class="steps small">
+                <li>Buka halaman produk di shopee.co.id, tunggu sampai selesai dimuat.</li>
+                <li>Klik <b>Ambil ke BLASWA</b> di bookmark bar.</li>
+                <li>Halaman ini terbuka dengan draf produk.</li>
+              </ol>
+            </div>
+          </div>
+        </details>
       </div>
 
       <div class="box">
@@ -1002,7 +1010,7 @@ function openImport(data) {
   $('impRange').textContent = data.costMax && data.costMax !== data.cost ? `di Shopee ${rupiah(data.cost)} – ${rupiah(data.costMax)}` : '';
   $('impDesc').value = String(data.desc || '').split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 4).join('\n').slice(0, 280);
   $('impKw').value = '';
-  $('impImgs').innerHTML = (data.images || []).map((u, i) => `<label><input type="radio" name="impMain" value="${esc(u)}" ${i ? '' : 'checked'}><img src="${esc(u)}" alt="" referrerpolicy="no-referrer"></label>`).join('') || '<p class="muted small">Tidak ada foto terbaca. Tambahkan manual setelah disimpan.</p>';
+  $('impImgs').innerHTML = (data.images || []).map((u, i) => `<label><input type="radio" name="impMain" value="${esc(u)}" ${i ? '' : 'checked'}><img src="${esc(u)}" alt="" referrerpolicy="no-referrer"></label>`).join('') || '<p class="muted small" style="grid-column:1/-1">Tidak ada foto terbaca. Tambahkan manual setelah disimpan.</p>';
   $('impVars').replaceChildren(...(data.variants || []).map((v) => impVarRow(v)));
   $('impUrl').href = data.url || '#'; $('impUrl').textContent = (data.url || '').replace(/^https?:\/\//, '').slice(0, 70);
   $('impMsg').textContent = '';
@@ -1035,6 +1043,24 @@ $('impSave').onclick = async () => {
     $('products').lastElementChild?.classList.add('open');
   } catch (e) { flash($('impMsg'), e.message, false); } finally { btn.disabled = false; }
 };
+// Tempel link Shopee
+async function readLink() {
+  const url = $('shopeeUrl').value.trim();
+  if (!url) return flash($('shopeeMsg'), 'Tempel link produk Shopee dulu', false);
+  const btn = $('shopeeGo'); btn.disabled = true; btn.textContent = 'Membaca…';
+  flash($('shopeeMsg'), 'Membaca produk dari Shopee…');
+  try {
+    const data = await api('/api/shopee/baca', { url });
+    $('shopeeMsg').textContent = '';
+    openImport(data);
+    if (data.via === 'preview') flash($('impMsg'), 'Shopee hanya memberi nama, foto, dan deskripsi. Isi harga modal dan varian manual, atau pakai cara cadangan.', false);
+    $('shopeeUrl').value = '';
+  } catch (e) { flash($('shopeeMsg'), e.message, false); } finally { btn.disabled = false; btn.textContent = 'Ambil'; }
+}
+$('shopeeGo').onclick = readLink;
+$('shopeeUrl').addEventListener('keydown', (e) => { if (e.key === 'Enter') readLink(); });
+$('shopeeUrl').addEventListener('paste', () => setTimeout(readLink, 50));
+
 // Data dari tombol bookmark di halaman Shopee
 window.addEventListener('message', (e) => {
   if (!/^https:\/\/([a-z0-9-]+\.)*shopee\.[a-z.]+$/i.test(e.origin)) return;

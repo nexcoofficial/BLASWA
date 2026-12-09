@@ -10,6 +10,7 @@ import { runAdminCommand } from '../engine/admin.js';
 import { STATUS } from '../engine/flow.js';
 import { sourceKey, sourceLabel, waLink } from '../engine/source.js';
 import { business } from '../config/business.js';
+import { readShopee } from '../engine/shopee.js';
 
 const PAGE = new URL('./index.html', import.meta.url);
 const BOOKMARKLET = new URL('./shopee-bookmarklet.js', import.meta.url);
@@ -160,6 +161,16 @@ export function createDashboard(deps) {
         fs.mkdirSync(deps.photosDir, { recursive: true });
         fs.writeFileSync(path.join(deps.photosDir, name), buf);
         return send(200, { ok: true, image: name });
+      }
+
+      // Baca produk dari link Shopee yang ditempel
+      if (req.method === 'POST' && p === '/api/shopee/baca') {
+        try {
+          return send(200, await (deps.readShopee || readShopee)(body.url));
+        } catch (e) {
+          if (e.detail) console.log('Impor Shopee gagal:', e.detail);
+          throw e;
+        }
       }
 
       // Inbox: daftar percakapan, terbaru di atas
