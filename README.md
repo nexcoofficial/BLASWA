@@ -1,4 +1,4 @@
-# BLASWA: bot balas WhatsApp sampai closing
+# NexcoChat: CS otomatis & broadcast WhatsApp, dari chat sampai closing
 
 Versi pertama bot penjualan WhatsApp. Bot membalas chat pelanggan, menggali
 nama, mengirim katalog produk (foto + harga), menanyakan pilihan dan jumlah, melayani nego, mengambil data pengiriman sampai

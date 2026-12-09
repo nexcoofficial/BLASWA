@@ -88,7 +88,7 @@ async function withServer(fn) {
 test('halaman: status, lead, ambil alih, blast lewat API', async () => {
   await withServer(async (base, ctx) => {
     const page = await fetch(base + '/');
-    assert.match(await page.text(), /Pengaturan Bot/);
+    assert.match(await page.text(), /NexcoChat/);
 
     const state = await (await fetch(base + '/api/state')).json();
     assert.equal(state.wa.connected, true);
