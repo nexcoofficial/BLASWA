@@ -20,6 +20,7 @@ const LIST = {
     'kirim', 'gas', 'langsung', 'transfer', 'sepakat',
   ],
   price: ['harga', 'berapa', 'brp', 'hrg', 'price', 'pricelist', 'katalog', 'paket'],
+  catalog: ['katalog', 'produk', 'koleksi', 'pilihan', 'list', 'daftar', 'foto', 'gambar', 'model', 'ada apa saja', 'ada apa aja', 'jual apa'],
   paid: ['sudah transfer', 'udah transfer', 'sudah tf', 'udah tf', 'sudah bayar', 'udah bayar', 'bukti'],
   yes: ['ya', 'iya', 'iyaa', 'yaa', 'boleh', 'mau', 'oke', 'ok', 'okey', 'siap', 'yes', 'y', 'setuju', 'bisa'],
   no: ['tidak', 'gak', 'ga', 'nggak', 'engga', 'enggak', 'no', 'tdk', 'ndak'],
@@ -71,21 +72,39 @@ export function detectIntents(text) {
   if (hasAny(norm, LIST.cod)) out.add('cod');
   if (hasAny(norm, LIST.ongkir)) out.add('ongkir');
 
-  const pkg = pickPackage(norm);
-  if (pkg) out.add('choose');
+  if (hasAny(norm, LIST.catalog)) out.add('catalog');
 
-  return { norm, intents: out, packageId: pkg, quantity: pickQuantity(norm) };
+  const productId = pickProduct(norm);
+  if (productId) out.add('choose');
+
+  return { norm, intents: out, productId, quantity: pickQuantity(norm), number: bareNumber(norm) };
 }
 
-// Pelanggan memilih paket dengan angka ("2", "paket 2", "no 2") atau nama paket.
-export function pickPackage(norm) {
-  for (const p of business.packages) {
-    if (norm === p.id || has(norm, `paket ${p.id}`) || has(norm, `no ${p.id}`) || has(norm, `nomor ${p.id}`)) {
-      return p.id;
-    }
+// "2", "no 2", "nomor 2", "produk 2" -> 2
+export function bareNumber(norm) {
+  const m = norm.match(/^(?:no|nomor|nmr|produk|paket|pilih|yang)?\s*(\d{1,2})$/);
+  return m ? Number(m[1]) : null;
+}
+
+// Pelanggan memilih produk dengan angka urutan, nama produk, atau kata kuncinya.
+export function pickProduct(norm, products = business.products) {
+  const n = bareNumber(norm);
+  if (n != null) return products[n - 1]?.id ?? null;
+  for (const p of products) {
     if (norm.includes(normalize(p.name))) return p.id;
   }
+  for (const p of products) {
+    if ((p.keywords || []).some((k) => k && normalize(k).length >= 3 && has(norm, normalize(k)))) return p.id;
+  }
   return null;
+}
+
+// Varian dengan angka urutan atau nama ("hitam", "yang coklat")
+export function pickVariant(norm, variants = []) {
+  const n = bareNumber(norm);
+  if (n != null) return variants[n - 1]?.name ?? null;
+  const v = variants.find((x) => has(norm, normalize(x.name)));
+  return v ? v.name : null;
 }
 
 export function pickQuantity(norm) {

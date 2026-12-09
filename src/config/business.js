@@ -7,11 +7,25 @@ export const business = {
   storeName: 'Toko Contoh',
   botName: 'Mimi',
 
-  // TEBAKAN: daftar paket. id dipakai pelanggan untuk memilih (balas "1", "2", "3").
-  packages: [
-    { id: '1', name: 'Paket Hemat', price: 99000, desc: '1 pcs, cocok untuk coba dulu' },
-    { id: '2', name: 'Paket Reguler', price: 179000, desc: '2 pcs, paling laris' },
-    { id: '3', name: 'Paket Reseller', price: 399000, desc: '5 pcs, untuk dijual lagi' },
+  // TEBAKAN: katalog produk. Diatur dari halaman pengaturan (menu Produk).
+  // Pembeli memilih dengan angka urutan (1, 2, 3...) atau menyebut nama produk.
+  // image: nama file foto di data/produk/ (kosong = tanpa foto)
+  // stock: null = tidak dihitung; angka = sisa stok (berkurang saat pesanan lunas/COD)
+  // variants: pilihan warna/ukuran; price/stock varian kosong = ikut produk
+  // keywords: kata lain yang dipakai pembeli untuk menyebut produk ini
+  products: [
+    {
+      id: '1', name: 'Tas Ransel Kanvas', price: 149000, image: '', stock: null,
+      desc: 'Muat laptop 14 inci, bahan kanvas tebal',
+      variants: [{ name: 'Hitam', price: null, stock: null }, { name: 'Coklat', price: null, stock: null }],
+      keywords: ['ransel', 'backpack'],
+    },
+    {
+      id: '2', name: 'Tas Selempang Mini', price: 89000, image: '', stock: null,
+      desc: 'Ringan, cukup untuk HP dan dompet',
+      variants: [],
+      keywords: ['selempang', 'sling'],
+    },
   ],
 
   // TEBAKAN: diskon maksimal yang boleh ditawarkan bot saat nego (persen).
@@ -89,6 +103,9 @@ export const business = {
 
   // Pengaman blast (jalur gratis): jumlah per hari, jeda acak antar pesan (detik), jam kirim
   blast: { perDay: 50, minDelaySec: 45, maxDelaySec: 120, startHour: 8, endHour: 20 },
+
+  // Buku Jawaban (menu Belajar). Diisi dari halaman pengaturan, disimpan di data/faq.json
+  faq: [],
 
   // Kata yang membuat bot langsung oper ke admin manusia
   handoffKeywords: ['admin', 'cs', 'manusia', 'orang asli', 'komplain', 'telepon', 'telpon'],

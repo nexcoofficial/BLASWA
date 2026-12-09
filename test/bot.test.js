@@ -80,3 +80,39 @@ test('parse webhook WhatsApp', () => {
   assert.equal(msgs[0].text, 'halo');
   assert.equal(msgs[1].text, 'bukti');
 });
+
+test('foto produk dikirim lewat sendImage, kalau gagal jadi teks; hook belajar & stok jalan', async () => {
+  const { business } = await import('../src/config/business.js');
+  const saved = JSON.parse(JSON.stringify(business.products));
+  business.products[0].image = 'tas.jpg';
+  business.products[1].image = 'hilang.jpg';
+  const sent = [];
+  const unanswered = [];
+  const orders = [];
+  const sender = {
+    sendText: async (to, text) => sent.push({ to, text }),
+    sendImage: async (to, image, caption) => {
+      if (image === 'hilang.jpg') throw new Error('tidak ada');
+      sent.push({ to, image, caption });
+    },
+    sendTemplate: async () => {},
+  };
+  const bot = createBot({
+    store: createMemoryStore(), sender, log: { error() {} },
+    hooks: { onUnanswered: (u) => unanswered.push(u), onOrderDone: (o) => orders.push(o) },
+  });
+  try {
+    await bot.onIncoming({ from: '628444', text: 'halo' });
+    await bot.onIncoming({ from: '628444', text: 'Nina' });
+    assert.ok(sent.some((m) => m.image === 'tas.jpg' && /Ransel/.test(m.caption)));
+    assert.ok(sent.some((m) => m.text && /Selempang/.test(m.text))); // foto gagal -> teks
+
+    await bot.onIncoming({ from: '628444', text: 'blablabla' });
+    assert.equal(unanswered[0].text, 'blablabla');
+
+    for (const t of ['2', '1', 'Nina, Jl. Kenanga 4 Sidoarjo 0812', 'sudah tf']) await bot.onIncoming({ from: '628444', text: t });
+    assert.deepEqual(orders, [{ phone: '628444', productId: '2', variant: null, qty: 1 }]);
+  } finally {
+    business.products = saved;
+  }
+});

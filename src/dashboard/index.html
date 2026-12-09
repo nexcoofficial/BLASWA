@@ -72,6 +72,21 @@
   dialog { border: 0; border-radius: var(--radius); padding: 0; width: min(640px, 94vw); }
   dialog::backdrop { background: rgba(0,0,0,.35); }
   dialog .card { margin: 0; border: 0; }
+  .prod { display: grid; grid-template-columns: 120px 1fr; gap: 16px; background: var(--bg); }
+  .prod .ph { width: 120px; height: 120px; border-radius: 10px; background: #fff center/cover no-repeat; border: 1px dashed var(--line); display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; text-align: center; }
+  .prod .ph.has { border-style: solid; color: transparent; }
+  .prod .phbtn { margin-top: 6px; width: 120px; font-size: 13px; padding: 6px; }
+  .prod .head { display: flex; gap: 8px; align-items: center; }
+  .prod .num { font-weight: 700; color: var(--brand); }
+  .var .row { margin-bottom: 4px; }
+  .badge { background: var(--bad); color: #fff; border-radius: 99px; font-size: 11px; padding: 0 6px; margin-left: 4px; }
+  .bubble.admin { background: #e3ecfb; margin-left: auto; }
+  .item { border-bottom: 1px solid var(--line); padding: 10px 0; color: var(--ink); }
+  .item:last-child { border-bottom: 0; }
+  .item .q { font-weight: 600; }
+  .item .acts { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+  .kw { display: inline-block; background: var(--brand-soft); color: var(--brand); border-radius: 99px; padding: 0 8px; font-size: 12px; margin: 2px 2px 0 0; }
+  @media (max-width: 560px) { .prod { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -80,11 +95,13 @@
     <div class="logo">BLAS<span>WA</span></div>
     <nav id="nav">
       <button data-tab="home" class="on">Beranda</button>
-      <button data-tab="toko">Toko &amp; Paket</button>
+      <button data-tab="toko">Toko</button>
+      <button data-tab="produk">Produk</button>
       <button data-tab="bayar">Bayar &amp; Ongkir</button>
       <button data-tab="followup">Follow up</button>
       <button data-tab="blast">Blast</button>
       <button data-tab="leads">Lead</button>
+      <button data-tab="belajar">Belajar<span class="badge" id="learnBadge" hidden></span></button>
     </nav>
     <span id="waPill" class="pill">Memuat…</span>
   </div>
@@ -112,18 +129,12 @@
 
   <!-- TOKO -->
   <section id="toko">
-    <h2>Toko &amp; Paket</h2>
+    <h2>Toko</h2>
     <div class="card">
       <div class="grid">
         <div><label>Nama toko</label><input id="storeName"></div>
         <div><label>Nama asisten bot</label><input id="botName"></div>
       </div>
-    </div>
-    <div class="card">
-      <h3>Paket</h3>
-      <p class="muted">Pembeli memilih dengan membalas angka urutan paket (1, 2, 3…).</p>
-      <div id="packages"></div>
-      <button class="btn ghost" id="addPkg">+ Tambah paket</button>
     </div>
     <div class="card">
       <h3>Nego</h3>
@@ -133,6 +144,19 @@
       </div>
     </div>
     <div class="actions"><button class="btn save">Simpan pengaturan</button><span class="msg"></span></div>
+  </section>
+
+  <!-- PRODUK -->
+  <section id="produk">
+    <h2>Produk</h2>
+    <div class="card">
+      <p class="muted" style="margin:0">Bot mengirim foto + harga ke pembeli. Pembeli memilih dengan membalas <b>angka</b> urutan produk, atau menyebut nama / kata kuncinya.
+      Kalau ada pilihan (warna/ukuran), bot menanyakannya, lalu jumlah. Stok kosong = tidak dihitung; kalau diisi, stok berkurang otomatis saat pesanan lunas/COD dan bot menolak kalau habis.
+      Produk 6 atau kurang dikirim satu per satu dengan foto; lebih dari itu dikirim sebagai daftar teks.</p>
+    </div>
+    <div id="products"></div>
+    <button class="btn ghost" id="addProd">+ Tambah produk</button>
+    <div class="actions"><button class="btn save">Simpan produk</button><span class="msg"></span></div>
   </section>
 
   <!-- BAYAR -->
@@ -165,7 +189,7 @@
   <section id="followup">
     <h2>Follow up otomatis</h2>
     <div class="card">
-      <p class="muted">Dikirim ke pembeli yang berhenti membalas. Jeda dihitung dari pesan terakhir pembeli. <code>{name}</code> = nama pembeli, <code>{package}</code> = nama paket.</p>
+      <p class="muted">Dikirim ke pembeli yang berhenti membalas. Jeda dihitung dari pesan terakhir pembeli. <code>{name}</code> = nama pembeli, <code>{package}</code> = nama produk yang dipilih.</p>
       <div id="followUps"></div>
       <button class="btn ghost" id="addFu">+ Tambah follow up</button>
       <label>Pengingat untuk yang sudah kirim alamat tapi belum bayar</label><textarea id="paymentReminder"></textarea>
@@ -224,7 +248,37 @@
       <div style="overflow-x:auto"><table><thead><tr><th>Nomor</th><th>Nama</th><th>Status</th><th>Pesan terakhir</th><th></th></tr></thead><tbody id="leadRows"></tbody></table></div>
     </div>
   </section>
+  <!-- BELAJAR -->
+  <section id="belajar">
+    <h2>Belajar</h2>
+    <div class="card">
+      <p class="muted" style="margin:0">Bot belajar dari Anda, tanpa AI berbayar. <b>Buku Jawaban</b> dipakai bot untuk menjawab pertanyaan umum (bahan, ukuran, garansi, jam kirim…).
+      Pertanyaan yang belum bisa dijawab bot muncul di sini; tulis jawabannya sekali, berikutnya bot menjawab sendiri. Balasan yang Anda ketik langsung di HP ke pembeli yang sedang ditangani admin juga muncul sebagai usulan.</p>
+    </div>
+    <div class="card">
+      <h3>Pertanyaan yang belum bisa dijawab bot</h3>
+      <div id="unansweredList" class="muted">Memuat…</div>
+    </div>
+    <div class="card">
+      <h3>Usulan dari balasan admin</h3>
+      <div id="suggestList" class="muted">Memuat…</div>
+    </div>
+    <div class="card">
+      <div class="row" style="align-items:center"><h3 style="margin:0">Buku Jawaban</h3><button class="btn x" id="addFaq" style="flex:0 0 auto;background:var(--brand);color:#fff;font-size:15px;border-radius:8px;padding:8px 14px">+ Tulis jawaban</button></div>
+      <div id="faqList" class="muted">Memuat…</div>
+    </div>
+  </section>
 </main>
+
+
+<dialog id="faqDialog"><div class="card">
+  <div class="row"><h3 style="margin:0">Jawaban</h3><button class="x" onclick="faqDialog.close()">×</button></div>
+  <label>Pertanyaan pembeli <small>contoh, boleh dikosongkan</small></label><input id="fqQuestion">
+  <label>Kata kunci <small>kata yang dipakai pembeli, pisahkan koma. Bot menjawab kalau pesan mengandung kata ini. Contoh: bahan, kanvas</small></label><input id="fqKeywords" placeholder="kosongkan = diambil otomatis dari pertanyaan">
+  <label>Jawaban bot</label><textarea id="fqAnswer"></textarea>
+  <p class="muted">Setelah jawaban ini, bot otomatis melanjutkan obrolan (misal menanyakan produk atau alamat). Hindari kata harga/ongkir/COD sebagai kata kunci: itu sudah diurus bot.</p>
+  <div class="actions"><button class="btn" id="fqSave">Simpan</button><button class="btn ghost" id="fqDelete">Hapus</button><span class="msg" id="fqMsg"></span></div>
+</div></dialog>
 
 <dialog id="leadDialog"><div class="card">
   <div class="row"><h3 id="ldTitle" style="margin:0"></h3><button class="x" onclick="leadDialog.close()">×</button></div>
@@ -258,6 +312,7 @@ $('nav').addEventListener('click', (e) => {
   document.querySelectorAll('main section').forEach((s) => s.classList.toggle('on', s.id === tab));
   if (tab === 'leads') loadLeads();
   if (tab === 'blast') loadBlast();
+  if (tab === 'belajar') loadLearn();
   location.hash = tab;
 });
 if (location.hash) document.querySelector(`nav button[data-tab="${location.hash.slice(1)}"]`)?.click();
@@ -286,6 +341,8 @@ async function refreshState() {
       .map(([k, v]) => `<div class="stat"><b>${v}</b><small>${esc(k)}</small></div>`).join('');
     $('handoffInfo').textContent = s.handoff ? `${s.handoff} lead sedang menunggu admin (bot diam). Lihat menu Lead.` : '';
     renderBlastState(s.blast, $('homeBlast'));
+    const n = (s.unanswered || 0) + (s.suggestions || 0);
+    $('learnBadge').hidden = !n; $('learnBadge').textContent = n;
   } catch (e) {
     $('waPill').textContent = '● Bot tidak jalan'; $('waPill').className = 'pill';
     $('waBody').innerHTML = '<p>Halaman tidak bisa menghubungi bot. Pastikan jendela hitam <code>npm run wa</code> masih terbuka.</p>';
@@ -302,14 +359,85 @@ setInterval(refreshState, 4000);
 
 // ---------- Pengaturan ----------
 let settings = null;
-function pkgRow(p = {}) {
+function varRow(v = {}) {
   const d = document.createElement('div'); d.className = 'row';
-  d.innerHTML = `<input class="p-name" placeholder="Nama paket" value="${esc(p.name)}">
-    <input class="p-price narrow" type="number" min="1" placeholder="Harga" value="${esc(p.price)}">
-    <input class="p-desc" placeholder="Keterangan (mis. 2 pcs, paling laris)" value="${esc(p.desc)}">
-    <button class="x" title="Hapus">×</button>`;
+  d.innerHTML = `<input class="v-name" placeholder="Pilihan (mis. Hitam / XL)" value="${esc(v.name)}">
+    <input class="v-price narrow" type="number" min="1" placeholder="Harga" title="Kosong = sama dengan harga produk" value="${esc(v.price)}">
+    <input class="v-stock narrow" type="number" min="0" placeholder="Stok" title="Kosong = tidak dihitung" value="${esc(v.stock)}">
+    <button class="x" title="Hapus pilihan">×</button>`;
   d.querySelector('.x').onclick = () => d.remove();
   return d;
+}
+function renumberProducts() {
+  [...$('products').children].forEach((c, i) => { c.querySelector('.num').textContent = `#${i + 1}`; });
+}
+function setPhoto(card, name) {
+  card.dataset.image = name || '';
+  const ph = card.querySelector('.ph');
+  ph.classList.toggle('has', !!name);
+  ph.style.backgroundImage = name ? `url('/foto/${encodeURIComponent(name)}')` : '';
+  card.querySelector('.phdel').hidden = !name;
+}
+// Foto diperkecil dulu di browser (maks 1080 px, JPG) supaya cepat dikirim ke WA
+function shrinkImage(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1080 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      resolve(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => reject(new Error('File bukan gambar'));
+    img.src = URL.createObjectURL(file);
+  });
+}
+function prodCard(p = {}) {
+  const d = document.createElement('div'); d.className = 'card prod';
+  d.innerHTML = `<div>
+      <div class="ph">Belum ada foto</div>
+      <input type="file" accept="image/*" hidden>
+      <button class="btn ghost phbtn phup">Pilih foto</button>
+      <button class="btn ghost phbtn phdel" hidden>Hapus foto</button>
+    </div>
+    <div>
+      <div class="head"><span class="num"></span><input class="p-name" placeholder="Nama produk (mis. Tas Ransel Kanvas)" value="${esc(p.name)}"><button class="x" title="Hapus produk">×</button></div>
+      <div class="grid" style="gap:8px">
+        <div><label>Harga</label><input class="p-price" type="number" min="1" placeholder="149000" value="${esc(p.price)}"></div>
+        <div><label>Stok <small>kosong = tidak dihitung</small></label><input class="p-stock" type="number" min="0" value="${esc(p.stock)}"></div>
+      </div>
+      <label>Keterangan singkat <small>ikut dikirim di bawah foto</small></label><input class="p-desc" placeholder="Muat laptop 14 inci, bahan kanvas tebal" value="${esc(p.desc)}">
+      <label>Kata kunci <small>sebutan lain dari pembeli, pisahkan koma</small></label><input class="p-kw" placeholder="ransel, backpack" value="${esc((p.keywords || []).join(', '))}">
+      <label>Pilihan warna / ukuran <small>nama, harga (kosong = ikut produk), stok (kosong = tidak dihitung)</small></label>
+      <div class="var"></div>
+      <button class="btn ghost addVar" style="font-size:13px;padding:6px 10px">+ Tambah pilihan</button>
+    </div>`;
+  d.querySelector('.var').append(...(p.variants || []).map(varRow));
+  d.querySelector('.addVar').onclick = () => d.querySelector('.var').append(varRow());
+  d.querySelector('.head .x').onclick = () => { if (confirm('Hapus produk ini? (baru benar-benar terhapus setelah Simpan)')) { d.remove(); renumberProducts(); } };
+  const file = d.querySelector('input[type=file]');
+  d.querySelector('.phup').onclick = () => file.click();
+  d.querySelector('.phdel').onclick = () => setPhoto(d, '');
+  file.onchange = async () => {
+    const f = file.files[0]; if (!f) return;
+    const btn = d.querySelector('.phup'); btn.disabled = true; btn.textContent = 'Mengunggah…';
+    try { setPhoto(d, (await api('/api/produk/foto', { dataUrl: await shrinkImage(f) })).image); }
+    catch (e) { alert(e.message); }
+    btn.disabled = false; btn.textContent = 'Ganti foto'; file.value = '';
+  };
+  setPhoto(d, p.image);
+  return d;
+}
+function collectProducts() {
+  return [...$('products').children].map((c) => ({
+    name: c.querySelector('.p-name').value, price: c.querySelector('.p-price').value,
+    stock: c.querySelector('.p-stock').value, desc: c.querySelector('.p-desc').value,
+    keywords: c.querySelector('.p-kw').value, image: c.dataset.image || '',
+    variants: [...c.querySelectorAll('.var .row')].map((r) => ({ name: r.querySelector('.v-name').value, price: r.querySelector('.v-price').value, stock: r.querySelector('.v-stock').value })),
+  }));
 }
 function zoneRow(z = {}) {
   const d = document.createElement('div'); d.className = 'card'; d.style.background = 'var(--bg)';
@@ -326,14 +454,14 @@ function fuRow(f = {}) {
   d.querySelector('.x').onclick = () => d.remove();
   return d;
 }
-$('addPkg').onclick = () => $('packages').append(pkgRow());
+$('addProd').onclick = () => { $('products').append(prodCard()); renumberProducts(); };
 $('addZone').onclick = () => $('zones').append(zoneRow());
 $('addFu').onclick = () => $('followUps').append(fuRow());
 
 function fillSettings(s) {
   settings = s;
   for (const k of ['storeName', 'botName', 'maxDiscountPercent', 'maxNegoRounds', 'paymentReminder']) $(k).value = s[k] ?? '';
-  $('packages').replaceChildren(...s.packages.map(pkgRow));
+  $('products').replaceChildren(...s.products.map(prodCard)); renumberProducts();
   $('transferInfo').value = s.payment.transferInfo || '';
   $('transferPerks').value = (s.payment.transferPerks || []).join('\n');
   $('transferBonus').value = s.payment.transferBonus || '';
@@ -348,7 +476,7 @@ function collectSettings() {
   return {
     storeName: $('storeName').value, botName: $('botName').value,
     maxDiscountPercent: $('maxDiscountPercent').value, maxNegoRounds: $('maxNegoRounds').value,
-    packages: [...$('packages').children].map((r) => ({ name: r.querySelector('.p-name').value, price: r.querySelector('.p-price').value, desc: r.querySelector('.p-desc').value })),
+    products: collectProducts(),
     payment: {
       transferInfo: $('transferInfo').value,
       transferPerks: $('transferPerks').value.split('\n'),
@@ -422,13 +550,71 @@ async function openLead(phone) {
   const l = await api('/api/leads/' + phone);
   $('ldTitle').textContent = `${l.name || l.profileName || 'Tanpa nama'} · ${l.phone}`;
   $('ldInfo').textContent = `Status: ${l.status} · tahap: ${l.stage}` + (l.address ? ` · alamat: ${l.address}` : '') + (l.shippingFee != null ? ` · ongkir ${rupiah(l.shippingFee)}` : '') + (l.payment ? ` · bayar: ${l.payment}` : '');
-  $('ldChat').innerHTML = l.history.map((h) => `<div class="bubble ${h.from === 'bot' ? 'bot' : 'customer'}">${esc(h.text)}<small>${fmtTime(h.at)}</small></div>`).join('');
+  $('ldChat').innerHTML = l.history.map((h) => `<div class="bubble ${h.from === 'customer' ? 'customer' : esc(h.from)}">${h.from === 'admin' ? '<small>Admin (dari HP)</small>' : ''}${esc(h.text)}<small>${fmtTime(h.at)}</small></div>`).join('');
   $('ldTake').onclick = async () => { flash($('ldMsg'), (await api(`/api/leads/${phone}/ambil`, {})).message); loadLeads(); };
   $('ldBack').onclick = async () => { flash($('ldMsg'), (await api(`/api/leads/${phone}/bot`, {})).message); loadLeads(); };
   $('ldMsg').textContent = '';
   $('leadDialog').showModal();
   $('ldChat').scrollTop = $('ldChat').scrollHeight;
 }
+
+// ---------- Belajar ----------
+let learn = { faq: [], unanswered: [], suggestions: [] };
+async function loadLearn() {
+  learn = await api('/api/learn');
+  $('unansweredList').innerHTML = learn.unanswered.map((u) => `<div class="item">
+      <div class="q">"${esc(u.text)}"</div>
+      <div class="muted">${u.count}x ditanyakan · terakhir ${fmtTime(u.lastAt)}</div>
+      <div class="acts"><button class="btn" data-ans="${esc(u.id)}">Tulis jawaban</button><button class="btn ghost" data-skip="${esc(u.id)}">Abaikan</button></div>
+    </div>`).join('') || '<p class="muted">Belum ada. Bagus, bot paham semua pesan 👍</p>';
+  $('suggestList').innerHTML = learn.suggestions.map((s) => `<div class="item">
+      <div class="muted">Pembeli ${esc(s.phone)} · ${fmtTime(s.at)}</div>
+      <div class="q">"${esc(s.question)}"</div>
+      <div class="bubble admin" style="max-width:100%;margin:6px 0">${esc(s.answer)}</div>
+      <div>${(s.keywords || []).map((k) => `<span class="kw">${esc(k)}</span>`).join('')}</div>
+      <div class="acts"><button class="btn" data-sug="${esc(s.id)}">Simpan jadi jawaban</button><button class="btn ghost" data-sugedit="${esc(s.id)}">Ubah dulu</button><button class="btn ghost" data-sugskip="${esc(s.id)}">Abaikan</button></div>
+    </div>`).join('') || '<p class="muted">Belum ada. Saat Anda membalas pembeli langsung dari HP (lead yang ditangani admin), balasannya muncul di sini.</p>';
+  $('faqList').innerHTML = learn.faq.map((f) => `<div class="item">
+      ${f.question ? `<div class="q">${esc(f.question)}</div>` : ''}
+      <div>${f.keywords.map((k) => `<span class="kw">${esc(k)}</span>`).join('')}</div>
+      <div style="white-space:pre-wrap;margin-top:4px">${esc(f.answer)}</div>
+      <div class="acts"><button class="btn ghost" data-faq="${esc(f.id)}">Ubah</button></div>
+    </div>`).join('') || '<p class="muted">Buku Jawaban masih kosong.</p>';
+}
+let faqEditing = {};
+function openFaq(init = {}) {
+  faqEditing = init;
+  $('fqQuestion').value = init.question || '';
+  $('fqKeywords').value = (init.keywords || []).join(', ');
+  $('fqAnswer').value = init.answer || '';
+  $('fqDelete').hidden = !init.id;
+  $('fqMsg').textContent = '';
+  $('faqDialog').showModal();
+}
+$('addFaq').onclick = () => openFaq();
+$('fqSave').onclick = async () => {
+  try {
+    await api('/api/learn/faq', { ...faqEditing, question: $('fqQuestion').value, keywords: $('fqKeywords').value, answer: $('fqAnswer').value });
+    $('faqDialog').close(); loadLearn(); refreshState();
+  } catch (e) { flash($('fqMsg'), e.message, false); }
+};
+$('fqDelete').onclick = async () => {
+  if (!confirm('Hapus jawaban ini?')) return;
+  await api(`/api/learn/faq/${faqEditing.id}/hapus`, {}); $('faqDialog').close(); loadLearn();
+};
+$('belajar').onclick = async (e) => {
+  const t = e.target.dataset; if (!Object.keys(t).length) return;
+  try {
+    if (t.ans) { const u = learn.unanswered.find((x) => x.id === t.ans); openFaq({ question: u.text, keywords: [], fromUnanswered: u.id }); return; }
+    if (t.skip) await api(`/api/learn/unanswered/${t.skip}/hapus`, {});
+    if (t.faq) { openFaq(learn.faq.find((x) => x.id === t.faq)); return; }
+    const s = learn.suggestions.find((x) => x.id === (t.sug || t.sugedit));
+    if (t.sugedit) { openFaq({ question: s.question, keywords: s.keywords, answer: s.answer, fromSuggestion: s.id }); return; }
+    if (t.sug) await api('/api/learn/faq', { question: s.question, keywords: s.keywords, answer: s.answer, fromSuggestion: s.id });
+    if (t.sugskip) await api(`/api/learn/suggestions/${t.sugskip}/hapus`, {});
+    loadLearn(); refreshState();
+  } catch (err) { alert(err.message); }
+};
 </script>
 </body>
 </html>
