@@ -132,15 +132,15 @@
     <h2>Toko</h2>
     <div class="card">
       <div class="grid">
-        <div><label>Nama toko</label><input id="storeName"></div>
-        <div><label>Nama asisten bot</label><input id="botName"></div>
+        <div><label>Nama toko</label><input autocomplete="off" id="storeName"></div>
+        <div><label>Nama asisten bot</label><input autocomplete="off" id="botName"></div>
       </div>
     </div>
     <div class="card">
       <h3>Nego</h3>
       <div class="grid">
-        <div><label>Diskon maksimal (%) <small>batas bawah harga saat pembeli menawar</small></label><input id="maxDiscountPercent" type="number" min="0" max="90"></div>
-        <div><label>Berapa kali bot boleh nego <small>lebih dari ini dioper ke admin</small></label><input id="maxNegoRounds" type="number" min="1" max="5"></div>
+        <div><label>Diskon maksimal (%) <small>batas bawah harga saat pembeli menawar</small></label><input autocomplete="off" id="maxDiscountPercent" type="number" min="0" max="90"></div>
+        <div><label>Berapa kali bot boleh nego <small>lebih dari ini dioper ke admin</small></label><input autocomplete="off" id="maxNegoRounds" type="number" min="1" max="5"></div>
       </div>
     </div>
     <div class="actions"><button class="btn save">Simpan pengaturan</button><span class="msg"></span></div>
@@ -165,16 +165,16 @@
     <div class="note">Bot hanya menawarkan transfer. Kalau pembeli minta COD, bot membujuk memakai keuntungan di bawah. Tulis hanya yang benar-benar Anda berikan: janji palsu bikin komplain dan nomor dilaporkan.</div>
     <div class="card">
       <h3>Transfer</h3>
-      <label>Info rekening</label><input id="transferInfo" placeholder="Transfer BCA 1234567890 a.n. Nama Toko">
-      <label>Keuntungan kalau transfer <small>satu per baris</small></label><textarea id="transferPerks"></textarea>
-      <label>Bonus khusus transfer <small>ditawarkan di bujukan kedua, kosongkan kalau tidak ada</small></label><input id="transferBonus">
+      <label>Info rekening</label><input autocomplete="off" id="transferInfo" placeholder="Transfer BCA 1234567890 a.n. Nama Toko">
+      <label>Keuntungan kalau transfer <small>satu per baris</small></label><textarea autocomplete="off" id="transferPerks"></textarea>
+      <label>Bonus khusus transfer <small>ditawarkan di bujukan kedua, kosongkan kalau tidak ada</small></label><input autocomplete="off" id="transferBonus">
     </div>
     <div class="card">
       <h3>COD</h3>
-      <label class="check"><input type="checkbox" id="codAllowed"> Kalau pembeli tetap minta COD setelah dibujuk, terima COD (kalau tidak dicentang: dioper ke admin)</label>
+      <label class="check"><input autocomplete="off" type="checkbox" id="codAllowed"> Kalau pembeli tetap minta COD setelah dibujuk, terima COD (kalau tidak dicentang: dioper ke admin)</label>
       <label>Jumlah bujukan sebelum menyerah</label>
-      <select id="codPersuasionRounds"><option value="0">0 (langsung terima/oper)</option><option value="1">1 kali</option><option value="2">2 kali</option></select>
-      <label>Catatan saat COD diterima</label><input id="codNote">
+      <select autocomplete="off" id="codPersuasionRounds"><option value="0">0 (langsung terima/oper)</option><option value="1">1 kali</option><option value="2">2 kali</option></select>
+      <label>Catatan saat COD diterima</label><input autocomplete="off" id="codNote">
     </div>
     <div class="card">
       <h3>Ongkir per wilayah</h3>
@@ -192,7 +192,7 @@
       <p class="muted">Dikirim ke pembeli yang berhenti membalas. Jeda dihitung dari pesan terakhir pembeli. <code>{name}</code> = nama pembeli, <code>{package}</code> = nama produk yang dipilih.</p>
       <div id="followUps"></div>
       <button class="btn ghost" id="addFu">+ Tambah follow up</button>
-      <label>Pengingat untuk yang sudah kirim alamat tapi belum bayar</label><textarea id="paymentReminder"></textarea>
+      <label>Pengingat untuk yang sudah kirim alamat tapi belum bayar</label><textarea autocomplete="off" id="paymentReminder"></textarea>
     </div>
     <div class="actions"><button class="btn save">Simpan pengaturan</button><span class="msg"></span></div>
   </section>
@@ -213,13 +213,13 @@
       <div class="card">
         <h3>Daftar nomor</h3>
         <p class="muted">Satu per baris. Boleh tambah nama setelah koma: <code>081234567890,Budi</code></p>
-        <textarea id="blastList" style="min-height:240px" placeholder="081234567890,Budi&#10;6285711112222,Sari"></textarea>
+        <textarea autocomplete="off" id="blastList" style="min-height:240px" placeholder="081234567890,Budi&#10;6285711112222,Sari"></textarea>
         <p class="muted" id="blastCount"></p>
       </div>
       <div class="card">
         <h3>Isi pesan</h3>
         <p class="muted"><code>{nama}</code> diganti nama dari daftar. <code>{Halo|Hai|Permisi}</code> dipilih acak supaya pesan tidak kembar.</p>
-        <textarea id="blastMessage" style="min-height:160px"></textarea>
+        <textarea autocomplete="off" id="blastMessage" style="min-height:160px"></textarea>
         <label>Contoh hasil</label>
         <div class="bubble bot" id="blastPreview" style="max-width:100%"></div>
       </div>
@@ -227,11 +227,11 @@
     <div class="card">
       <h3>Pengaman</h3>
       <div class="grid">
-        <div><label>Maksimal per hari</label><input id="perDay" type="number" min="1"></div>
-        <div><label>Jeda minimal (detik)</label><input id="minDelaySec" type="number" min="5"></div>
-        <div><label>Jeda maksimal (detik)</label><input id="maxDelaySec" type="number" min="5"></div>
-        <div><label>Kirim mulai jam</label><input id="startHour" type="number" min="0" max="23"></div>
-        <div><label>Sampai jam</label><input id="endHour" type="number" min="1" max="24"></div>
+        <div><label>Maksimal per hari</label><input autocomplete="off" id="perDay" type="number" min="1"></div>
+        <div><label>Jeda minimal (detik)</label><input autocomplete="off" id="minDelaySec" type="number" min="5"></div>
+        <div><label>Jeda maksimal (detik)</label><input autocomplete="off" id="maxDelaySec" type="number" min="5"></div>
+        <div><label>Kirim mulai jam</label><input autocomplete="off" id="startHour" type="number" min="0" max="23"></div>
+        <div><label>Sampai jam</label><input autocomplete="off" id="endHour" type="number" min="1" max="24"></div>
       </div>
     </div>
     <div class="actions"><button class="btn" id="blastSave">Simpan daftar, pesan &amp; pengaman</button><span class="msg" id="blastSaveMsg"></span></div>
@@ -242,8 +242,8 @@
     <h2>Lead</h2>
     <div class="card">
       <div class="row" style="margin-bottom:12px">
-        <select id="leadFilter" class="narrow"><option value="">Semua status</option><option>baru</option><option>tertarik</option><option>nego</option><option>closing</option><option>batal</option></select>
-        <input id="leadSearch" placeholder="Cari nomor atau nama…">
+        <select autocomplete="off" id="leadFilter" class="narrow"><option value="">Semua status</option><option>baru</option><option>tertarik</option><option>nego</option><option>closing</option><option>batal</option></select>
+        <input autocomplete="off" id="leadSearch" placeholder="Cari nomor atau nama…">
       </div>
       <div style="overflow-x:auto"><table><thead><tr><th>Nomor</th><th>Nama</th><th>Status</th><th>Pesan terakhir</th><th></th></tr></thead><tbody id="leadRows"></tbody></table></div>
     </div>
@@ -273,9 +273,9 @@
 
 <dialog id="faqDialog"><div class="card">
   <div class="row"><h3 style="margin:0">Jawaban</h3><button class="x" onclick="faqDialog.close()">×</button></div>
-  <label>Pertanyaan pembeli <small>contoh, boleh dikosongkan</small></label><input id="fqQuestion">
-  <label>Kata kunci <small>kata yang dipakai pembeli, pisahkan koma. Bot menjawab kalau pesan mengandung kata ini. Contoh: bahan, kanvas</small></label><input id="fqKeywords" placeholder="kosongkan = diambil otomatis dari pertanyaan">
-  <label>Jawaban bot</label><textarea id="fqAnswer"></textarea>
+  <label>Pertanyaan pembeli <small>contoh, boleh dikosongkan</small></label><input autocomplete="off" id="fqQuestion">
+  <label>Kata kunci <small>kata yang dipakai pembeli, pisahkan koma. Bot menjawab kalau pesan mengandung kata ini. Contoh: bahan, kanvas</small></label><input autocomplete="off" id="fqKeywords" placeholder="kosongkan = diambil otomatis dari pertanyaan">
+  <label>Jawaban bot</label><textarea autocomplete="off" id="fqAnswer"></textarea>
   <p class="muted">Setelah jawaban ini, bot otomatis melanjutkan obrolan (misal menanyakan produk atau alamat). Hindari kata harga/ongkir/COD sebagai kata kunci: itu sudah diurus bot.</p>
   <div class="actions"><button class="btn" id="fqSave">Simpan</button><button class="btn ghost" id="fqDelete">Hapus</button><span class="msg" id="fqMsg"></span></div>
 </div></dialog>
@@ -361,9 +361,9 @@ setInterval(refreshState, 4000);
 let settings = null;
 function varRow(v = {}) {
   const d = document.createElement('div'); d.className = 'row';
-  d.innerHTML = `<input class="v-name" placeholder="Pilihan (mis. Hitam / XL)" value="${esc(v.name)}">
-    <input class="v-price narrow" type="number" min="1" placeholder="Harga" title="Kosong = sama dengan harga produk" value="${esc(v.price)}">
-    <input class="v-stock narrow" type="number" min="0" placeholder="Stok" title="Kosong = tidak dihitung" value="${esc(v.stock)}">
+  d.innerHTML = `<input autocomplete="off" class="v-name" placeholder="Pilihan (mis. Hitam / XL)" value="${esc(v.name)}">
+    <input autocomplete="off" class="v-price narrow" type="number" min="1" placeholder="Harga" title="Kosong = sama dengan harga produk" value="${esc(v.price)}">
+    <input autocomplete="off" class="v-stock narrow" type="number" min="0" placeholder="Stok" title="Kosong = tidak dihitung" value="${esc(v.stock)}">
     <button class="x" title="Hapus pilihan">×</button>`;
   d.querySelector('.x').onclick = () => d.remove();
   return d;
@@ -399,18 +399,18 @@ function prodCard(p = {}) {
   const d = document.createElement('div'); d.className = 'card prod';
   d.innerHTML = `<div>
       <div class="ph">Belum ada foto</div>
-      <input type="file" accept="image/*" hidden>
+      <input autocomplete="off" type="file" accept="image/*" hidden>
       <button class="btn ghost phbtn phup">Pilih foto</button>
       <button class="btn ghost phbtn phdel" hidden>Hapus foto</button>
     </div>
     <div>
-      <div class="head"><span class="num"></span><input class="p-name" placeholder="Nama produk (mis. Tas Ransel Kanvas)" value="${esc(p.name)}"><button class="x" title="Hapus produk">×</button></div>
+      <div class="head"><span class="num"></span><input autocomplete="off" class="p-name" placeholder="Nama produk (mis. Tas Ransel Kanvas)" value="${esc(p.name)}"><button class="x" title="Hapus produk">×</button></div>
       <div class="grid" style="gap:8px">
-        <div><label>Harga</label><input class="p-price" type="number" min="1" placeholder="149000" value="${esc(p.price)}"></div>
-        <div><label>Stok <small>kosong = tidak dihitung</small></label><input class="p-stock" type="number" min="0" value="${esc(p.stock)}"></div>
+        <div><label>Harga</label><input autocomplete="off" class="p-price" type="number" min="1" placeholder="149000" value="${esc(p.price)}"></div>
+        <div><label>Stok <small>kosong = tidak dihitung</small></label><input autocomplete="off" class="p-stock" type="number" min="0" value="${esc(p.stock)}"></div>
       </div>
-      <label>Keterangan singkat <small>ikut dikirim di bawah foto</small></label><input class="p-desc" placeholder="Muat laptop 14 inci, bahan kanvas tebal" value="${esc(p.desc)}">
-      <label>Kata kunci <small>sebutan lain dari pembeli, pisahkan koma</small></label><input class="p-kw" placeholder="ransel, backpack" value="${esc((p.keywords || []).join(', '))}">
+      <label>Keterangan singkat <small>ikut dikirim di bawah foto</small></label><input autocomplete="off" class="p-desc" placeholder="Muat laptop 14 inci, bahan kanvas tebal" value="${esc(p.desc)}">
+      <label>Kata kunci <small>sebutan lain dari pembeli, pisahkan koma</small></label><input autocomplete="off" class="p-kw" placeholder="ransel, backpack" value="${esc((p.keywords || []).join(', '))}">
       <label>Pilihan warna / ukuran <small>nama, harga (kosong = ikut produk), stok (kosong = tidak dihitung)</small></label>
       <div class="var"></div>
       <button class="btn ghost addVar" style="font-size:13px;padding:6px 10px">+ Tambah pilihan</button>
@@ -441,16 +441,16 @@ function collectProducts() {
 }
 function zoneRow(z = {}) {
   const d = document.createElement('div'); d.className = 'card'; d.style.background = 'var(--bg)';
-  d.innerHTML = `<div class="row"><input class="z-name" placeholder="Nama zona (mis. Pulau Jawa)" value="${esc(z.name)}">
-    <input class="z-fee narrow" type="number" min="0" placeholder="Ongkir" value="${esc(z.fee)}"><button class="x" title="Hapus">×</button></div>
-    <label>Kata kunci kota/provinsi <small>pisahkan dengan koma</small></label><textarea class="z-kw">${esc((z.keywords || []).join(', '))}</textarea>`;
+  d.innerHTML = `<div class="row"><input autocomplete="off" class="z-name" placeholder="Nama zona (mis. Pulau Jawa)" value="${esc(z.name)}">
+    <input autocomplete="off" class="z-fee narrow" type="number" min="0" placeholder="Ongkir" value="${esc(z.fee)}"><button class="x" title="Hapus">×</button></div>
+    <label>Kata kunci kota/provinsi <small>pisahkan dengan koma</small></label><textarea autocomplete="off" class="z-kw">${esc((z.keywords || []).join(', '))}</textarea>`;
   d.querySelector('.x').onclick = () => d.remove();
   return d;
 }
 function fuRow(f = {}) {
   const d = document.createElement('div'); d.className = 'row';
-  d.innerHTML = `<input class="f-h narrow" type="number" min="1" placeholder="Jam" value="${esc(f.delayHours)}" title="Jeda (jam)">
-    <textarea class="f-t" style="min-height:60px" placeholder="Isi pesan">${esc(f.text)}</textarea><button class="x" title="Hapus">×</button>`;
+  d.innerHTML = `<input autocomplete="off" class="f-h narrow" type="number" min="1" placeholder="Jam" value="${esc(f.delayHours)}" title="Jeda (jam)">
+    <textarea autocomplete="off" class="f-t" style="min-height:60px" placeholder="Isi pesan">${esc(f.text)}</textarea><button class="x" title="Hapus">×</button>`;
   d.querySelector('.x').onclick = () => d.remove();
   return d;
 }
