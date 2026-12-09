@@ -18,12 +18,14 @@ export function sourceLabel(src) {
   if (!src) return 'Langsung';
   if (src.type === 'ctwa') return `Iklan CTWA${src.title ? `: ${src.title}` : ''}`;
   if (src.type === 'link') return `Link ${src.code}: ${src.name}`;
+  if (src.type === 'blast') return `Blast${src.name ? `: ${src.name}` : ''}`;
   return 'Lainnya';
 }
 
 export function sourceKey(src) {
   if (!src) return 'langsung';
   if (src.type === 'ctwa') return `ctwa:${src.id || src.title || '-'}`;
+  if (src.type === 'blast') return `blast:${src.name || '-'}`;
   return `link:${src.code}`;
 }
 

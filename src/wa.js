@@ -27,7 +27,7 @@ import { loadSettings, decrementStock } from './config/settings.js';
 import { createLearnStore } from './store/learnStore.js';
 import { createDashboard } from './dashboard/server.js';
 import {
-  parseList, renderMessage, nextToSend, markSent, randomDelayMs, summary, dayKey,
+  parseList, renderMessage, nextToSend, markSent, randomDelayMs, summary, dayKey, productVars, blastLead,
 } from './engine/blast.js';
 
 try { process.loadEnvFile('.env'); } catch { /* .env opsional */ }
@@ -38,6 +38,7 @@ const AUTH_DIR = path.join(DATA_DIR, 'wa-auth');
 const BLAST_LOG = path.join(DATA_DIR, 'blast-log.json');
 const BLAST_LIST = path.resolve('blast/daftar.txt');
 const BLAST_MSG = path.resolve('blast/pesan.txt');
+const BLAST_PRODUCT = path.resolve('blast/produk.txt'); // id produk yang ikut dikirim (boleh kosong)
 // Isi WA_NOMOR_BOT (628...) untuk menautkan pakai kode 8 huruf, tanpa scan QR
 const PAIR_NUMBER = (env.WA_NOMOR_BOT || '').replace(/\D/g, '').replace(/^0/, '62');
 const FOLLOW_UP_INTERVAL_MS = 5 * 60 * 1000;
@@ -144,12 +145,18 @@ async function blastTick() {
       blastTimer = setTimeout(blastTick, 5000);
       return;
     }
-    const text = renderMessage(fs.readFileSync(BLAST_MSG, 'utf8'), { name });
+    const product = blastProduct();
+    const text = renderMessage(fs.readFileSync(BLAST_MSG, 'utf8'), { name, ...productVars(product) });
+    const photo = product?.image ? path.join(PHOTOS_DIR, product.image) : null;
     await sock.sendPresenceUpdate('composing', check.jid || jid);
     await sleep(2000 + Math.random() * 3000);
-    await sendMsg(sock, check.jid || jid, { text });
+    const withPhoto = Boolean(photo && fs.existsSync(photo));
+    if (withPhoto) await sendMsg(sock, check.jid || jid, { image: fs.readFileSync(photo), caption: text });
+    else await sendMsg(sock, check.jid || jid, { text });
     markSent(log, phone);
     saveLog(log);
+    if (check.jid) replyJid.set(phone, check.jid);
+    blastLead({ store, phone, name, text, product, withPhoto });
     console.log(`Blast terkirim ke ${phone}. ${summary({ list, log, cfg: cfg() })}`);
   } catch (e) {
     console.error('Blast gagal ke', phone, e.message);
@@ -157,16 +164,27 @@ async function blastTick() {
   blastTimer = setTimeout(blastTick, randomDelayMs(cfg()));
 }
 
-function blastFiles() {
-  const read = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '');
-  return { list: read(BLAST_LIST), message: read(BLAST_MSG), validCount: loadList().length };
+// Produk yang ikut dikirim saat blast (null kalau blast teks biasa)
+function blastProduct() {
+  const id = fs.existsSync(BLAST_PRODUCT) ? fs.readFileSync(BLAST_PRODUCT, 'utf8').trim() : '';
+  return (id && (business.products || []).find((p) => p.id === id)) || null;
 }
 
-function saveBlastFiles({ list, message }) {
+function blastFiles() {
+  const read = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '');
+  return { list: read(BLAST_LIST), message: read(BLAST_MSG), productId: blastProduct()?.id || '', validCount: loadList().length };
+}
+
+function saveBlastFiles({ list, message, productId }) {
   if (String(message || '').length > 4000) throw new Error('Pesan blast terlalu panjang');
   fs.mkdirSync(path.dirname(BLAST_LIST), { recursive: true });
   if (list !== undefined) fs.writeFileSync(BLAST_LIST, String(list));
   if (message !== undefined) fs.writeFileSync(BLAST_MSG, String(message));
+  if (productId !== undefined) {
+    const id = String(productId || '');
+    if (id && !(business.products || []).some((p) => p.id === id)) throw new Error('Produk blast tidak ditemukan');
+    fs.writeFileSync(BLAST_PRODUCT, id);
+  }
 }
 
 function blastState() {
