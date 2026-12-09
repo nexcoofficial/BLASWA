@@ -384,6 +384,9 @@
         <div class="bar" style="margin-top:10px">
           <button class="btn pri" id="blastStart">Mulai / lanjutkan</button>
           <button class="btn bad" id="blastStop">Hentikan</button>
+          <span style="flex:1"></span>
+          <input id="blastTestPhone" placeholder="Nomor tes, mis. 0812…" style="width:190px" autocomplete="off">
+          <button class="btn" id="blastTest" title="Langsung kirim ke 1 nomor, tanpa menunggu jam kirim">Kirim tes sekarang</button>
           <span class="msg" id="blastMsg"></span>
         </div>
       </div>
@@ -597,7 +600,9 @@ async function refreshState() {
 }
 function renderBlastState(b, el) {
   const pct = b.total ? Math.round(((b.sent + b.invalid) / b.total) * 100) : 0;
-  el.innerHTML = `<p style="margin:0"><b>${b.running ? 'Sedang jalan' : 'Berhenti'}</b> · ${b.sent} dari ${b.total} terkirim${b.invalid ? `, ${b.invalid} bukan nomor WA` : ''} · hari ini ${b.today}/${b.cfg.perDay}</p>
+  const why = { di_luar_jam: `menunggu jam kirim (${b.cfg.startHour}.00–${b.cfg.endHour}.00)`, kuota_harian_habis: 'kuota hari ini habis, lanjut besok', selesai: 'semua nomor sudah dikirimi' }[b.wait];
+  const state = b.running ? (why ? `Sedang jalan, ${why}` : 'Sedang jalan') : 'Berhenti';
+  el.innerHTML = `<p style="margin:0"><b>${state}</b> · ${b.sent} dari ${b.total} terkirim${b.invalid ? `, ${b.invalid} bukan nomor WA` : ''} · hari ini ${b.today}/${b.cfg.perDay}</p>
     <div class="progress"><div style="width:${pct}%"></div></div>
     <p class="muted small" style="margin:0">Jam ${b.cfg.startHour}.00–${b.cfg.endHour}.00, jeda ${b.cfg.minDelaySec}–${b.cfg.maxDelaySec} detik.</p>`;
 }
@@ -1308,6 +1313,16 @@ $('blastStart').onclick = async () => {
     if (!(await saveBlast($('blastMsg')))) return;
     const r = await api('/api/blast/start', {}); flash($('blastMsg'), r.message); renderBlastState(r.status, $('blastState'));
   } catch (e) { flash($('blastMsg'), e.message, false); }
+};
+$('blastTest').onclick = async () => {
+  const phone = $('blastTestPhone').value.trim() || ($('blastList').value.split('\n').find((l) => l.trim() && !l.trim().startsWith('#')) || '').split(/[,;\t]/)[0];
+  if (!phone) { flash($('blastMsg'), 'Isi nomor tes dulu', false); return; }
+  const btn = $('blastTest'); btn.disabled = true; btn.textContent = 'Mengirim…';
+  try {
+    if (!(await saveBlast($('blastMsg')))) return;
+    const r = await api('/api/blast/tes', { phone });
+    flash($('blastMsg'), r.message); renderBlastState(r.status, $('blastState'));
+  } catch (e) { flash($('blastMsg'), e.message, false); } finally { btn.disabled = false; btn.textContent = 'Kirim tes sekarang'; }
 };
 $('blastStop').onclick = async () => { const r = await api('/api/blast/stop', {}); flash($('blastMsg'), 'Blast dihentikan.'); renderBlastState(r.status, $('blastState')); };
 
