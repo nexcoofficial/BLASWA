@@ -39,6 +39,8 @@ const BLAST_LOG = path.join(DATA_DIR, 'blast-log.json');
 const BLAST_LIST = path.resolve('blast/daftar.txt');
 const BLAST_MSG = path.resolve('blast/pesan.txt');
 const BLAST_PRODUCT = path.resolve('blast/produk.txt'); // id produk yang ikut dikirim (boleh kosong)
+const BLAST_MEDIA = path.resolve('blast/media.txt'); // foto | video | keduanya
+const MEDIA_CHOICES = ['foto', 'video', 'keduanya'];
 // Isi WA_NOMOR_BOT (628...) untuk menautkan pakai kode 8 huruf, tanpa scan QR
 const PAIR_NUMBER = (env.WA_NOMOR_BOT || '').replace(/\D/g, '').replace(/^0/, '62');
 const FOLLOW_UP_INTERVAL_MS = 5 * 60 * 1000;
@@ -147,12 +149,21 @@ async function blastTick() {
     }
     const product = blastProduct();
     const text = renderMessage(fs.readFileSync(BLAST_MSG, 'utf8'), { name, ...productVars(product) });
-    const photo = product?.image ? path.join(PHOTOS_DIR, product.image) : null;
-    await sock.sendPresenceUpdate('composing', check.jid || jid);
+    const file = (name) => (name && fs.existsSync(path.join(PHOTOS_DIR, name)) ? path.join(PHOTOS_DIR, name) : null);
+    const media = blastMedia();
+    const photo = media !== 'video' ? file(product?.image) : null;
+    const video = media !== 'foto' ? file(product?.video) : null;
+    const to = check.jid || jid;
+    await sock.sendPresenceUpdate('composing', to);
     await sleep(2000 + Math.random() * 3000);
-    const withPhoto = Boolean(photo && fs.existsSync(photo));
-    if (withPhoto) await sendMsg(sock, check.jid || jid, { image: fs.readFileSync(photo), caption: text });
-    else await sendMsg(sock, check.jid || jid, { text });
+    // Foto membawa pesan; video menyusul. Kalau hanya video, pesan ikut di video.
+    if (photo) await sendMsg(sock, to, { image: fs.readFileSync(photo), caption: text });
+    if (video) {
+      if (photo) await sleep(1500 + Math.random() * 2000);
+      await sendMsg(sock, to, { video: fs.readFileSync(video), mimetype: 'video/mp4', ...(photo ? {} : { caption: text }) });
+    }
+    if (!photo && !video) await sendMsg(sock, to, { text });
+    const withPhoto = Boolean(photo || video);
     markSent(log, phone);
     saveLog(log);
     if (check.jid) replyJid.set(phone, check.jid);
@@ -170,12 +181,17 @@ function blastProduct() {
   return (id && (business.products || []).find((p) => p.id === id)) || null;
 }
 
-function blastFiles() {
-  const read = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '');
-  return { list: read(BLAST_LIST), message: read(BLAST_MSG), productId: blastProduct()?.id || '', validCount: loadList().length };
+function blastMedia() {
+  const m = fs.existsSync(BLAST_MEDIA) ? fs.readFileSync(BLAST_MEDIA, 'utf8').trim() : '';
+  return MEDIA_CHOICES.includes(m) ? m : 'foto';
 }
 
-function saveBlastFiles({ list, message, productId }) {
+function blastFiles() {
+  const read = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '');
+  return { list: read(BLAST_LIST), message: read(BLAST_MSG), productId: blastProduct()?.id || '', media: blastMedia(), validCount: loadList().length };
+}
+
+function saveBlastFiles({ list, message, productId, media }) {
   if (String(message || '').length > 4000) throw new Error('Pesan blast terlalu panjang');
   fs.mkdirSync(path.dirname(BLAST_LIST), { recursive: true });
   if (list !== undefined) fs.writeFileSync(BLAST_LIST, String(list));
@@ -185,6 +201,7 @@ function saveBlastFiles({ list, message, productId }) {
     if (id && !(business.products || []).some((p) => p.id === id)) throw new Error('Produk blast tidak ditemukan');
     fs.writeFileSync(BLAST_PRODUCT, id);
   }
+  if (media !== undefined) fs.writeFileSync(BLAST_MEDIA, MEDIA_CHOICES.includes(media) ? media : 'foto');
 }
 
 function blastState() {

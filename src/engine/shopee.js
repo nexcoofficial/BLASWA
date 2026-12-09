@@ -8,6 +8,8 @@
 //    biasanya nama, foto utama, dan deskripsi. Harga/varian diisi manual.
 // Kalau dua-duanya gagal, pemilik toko bisa pakai tombol bookmark "Ambil ke BLASWA".
 
+import { cleanDetail, cleanVariants, shortDesc } from './describe.js';
+
 const SHOPEE_HOST = /(^|\.)(shopee\.co\.id|shope\.ee|shp\.ee)$/i;
 const IMG = 'https://down-id.img.susercontent.com/file/';
 const BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
@@ -53,9 +55,10 @@ export function fromApi(json, url) {
     name: String(it.name || it.title).trim(),
     cost: min,
     costMax: max,
-    desc: String(it.description || '').slice(0, 600),
+    desc: shortDesc(it.description, it.name || it.title),
+    detail: cleanDetail(it.description),
     images: (it.images || []).map(img).filter(Boolean).slice(0, 12),
-    variants,
+    variants: cleanVariants(variants),
     url,
     via: 'api',
   };
@@ -74,7 +77,7 @@ export function fromMeta(html, url) {
   const priceText = desc.match(/Rp\s?([\d.]+)/);
   const cost = priceMeta || (priceText ? Number(priceText[1].replace(/\./g, '')) : null);
   const image = get('og:image');
-  return { name, cost, costMax: cost, desc: desc.slice(0, 600), images: image ? [image] : [], variants: [], url, via: 'preview' };
+  return { name: name.replace(/^jual\s+/i, ''), cost, costMax: cost, desc: shortDesc(desc, name), detail: cleanDetail(desc), images: image ? [image] : [], variants: [], url, via: 'preview' };
 }
 
 // Ikuti link pendek (shope.ee / id.shp.ee) sampai ke halaman produk, hanya di domain Shopee

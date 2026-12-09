@@ -104,6 +104,6 @@ export function blastLead({ store, phone, name, text, product, withPhoto = false
   if (!lead.source) lead.source = { type: 'blast', name: product ? product.name : null };
   lead.blastProductId = product ? product.id : null;
   lead.lastOutboundAt = now;
-  lead.history.push({ from: 'bot', text: `[blast${withPhoto ? ' + foto' : ''}] ${text}`, at: now });
+  lead.history.push({ from: 'bot', text: `[blast${withPhoto ? ' + media' : ''}] ${text}`, at: now });
   return store.save(lead);
 }

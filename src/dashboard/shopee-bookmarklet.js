@@ -55,7 +55,7 @@
     let box = head?.parentElement;
     for (let i = 0; box && i < 3 && clean(box.innerText).length < 40; i++) box = box.parentElement;
     const text = String(box?.innerText || meta('og:description') || '').replace(/^\s*deskripsi produk\s*/i, '').trim();
-    return text.slice(0, 600);
+    return text.slice(0, 4000);
   };
 
   // Tombol yang bukan varian: bagikan, beli, chat, favorit, dll.

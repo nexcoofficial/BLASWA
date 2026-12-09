@@ -14,12 +14,14 @@ import { readShopee } from '../engine/shopee.js';
 
 const PAGE = new URL('./index.html', import.meta.url);
 const BOOKMARKLET = new URL('./shopee-bookmarklet.js', import.meta.url);
+const DESCRIBE = new URL('../engine/describe.js', import.meta.url);
 // Foto produk hanya boleh diunduh dari server gambar Shopee (bukan alamat sembarang)
 const IMAGE_HOSTS = /(^|\.)(susercontent\.com|shopee\.(co\.id|com|sg|com\.my|ph|vn|co\.th|tw|com\.br))$/i;
 const MEDIA_RE = /^[A-Za-z0-9_-]{1,80}\.jpg$/;
 
-const PHOTO_RE = /^[a-z0-9_-]{1,80}\.(jpg|jpeg|png|webp)$/i;
-const PHOTO_TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+const PHOTO_RE = /^[a-z0-9_-]{1,80}\.(jpg|jpeg|png|webp|mp4)$/i;
+const PHOTO_TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', mp4: 'video/mp4' };
+const MAX_VIDEO_BYTES = 16 * 1024 * 1024; // batas aman video WhatsApp
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
 // deps: { store, settingsFile, photosDir, mediaDir, learn (learnStore), inbox: { send(phone, payload) },
@@ -59,10 +61,28 @@ export function createDashboard(deps) {
         return send(200, fs.readFileSync(f), 'image/jpeg');
       }
 
+      // Fungsi perapi deskripsi, dipakai juga oleh halaman pengaturan
+      if (req.method === 'GET' && p === '/describe.js') {
+        return send(200, fs.readFileSync(DESCRIBE), 'text/javascript; charset=utf-8');
+      }
+
       // Kode tombol bookmark "Ambil ke BLASWA" untuk halaman Shopee
       if (req.method === 'GET' && p === '/api/bookmarklet') {
         const code = fs.readFileSync(BOOKMARKLET, 'utf8').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
         return send(200, { href: `javascript:${encodeURIComponent(code)}` });
+      }
+
+      // Video produk dikirim mentah (bukan JSON) karena ukurannya besar.
+      // Tipe video/mp4 tidak bisa dikirim situs lain tanpa izin browser (CORS).
+      if (req.method === 'POST' && p === '/api/produk/video') {
+        if (String(req.headers['content-type'] || '') !== 'video/mp4') return send(415, { error: 'Video harus MP4' });
+        const buf = await readRaw(req, MAX_VIDEO_BYTES);
+        if (!buf) return send(413, { error: 'Video terlalu besar (maks 16 MB). Potong atau kecilkan dulu.' });
+        if (buf.length < 12 || buf.toString('latin1', 4, 8) !== 'ftyp') return send(400, { error: 'File bukan video MP4' });
+        const name = `v${Date.now().toString(36)}${crypto.randomBytes(3).toString('hex')}.mp4`;
+        fs.mkdirSync(deps.photosDir, { recursive: true });
+        fs.writeFileSync(path.join(deps.photosDir, name), buf);
+        return send(200, { ok: true, video: name });
       }
 
       let body = {};
@@ -233,6 +253,21 @@ export function createDashboard(deps) {
 
 function settingsRev() {
   return crypto.createHash('sha1').update(JSON.stringify(currentSettings())).digest('hex').slice(0, 12);
+}
+
+// Isi mentah (biner). null kalau melebihi batas.
+function readRaw(req, limit) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > limit) { req.removeAllListeners('data'); req.resume(); resolve(null); return; }
+      chunks.push(c);
+    });
+    req.on('end', () => resolve(size > limit ? null : Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
 }
 
 function readBody(req, limit = 2e6) {
