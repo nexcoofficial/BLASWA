@@ -51,7 +51,7 @@ test('baileys: pesan teks, foto jadi bukti, LID dipetakan ke nomor', async () =>
   assert.equal(messageText({ stickerMessage: {} }), null);
 
   const pn = await toIncoming({ key: { remoteJid: '6281234@s.whatsapp.net', id: 'A' }, message: { conversation: 'hai' }, pushName: 'Budi', messageTimestamp: 10 });
-  assert.deepEqual(pn, { id: 'A', from: '6281234', jid: '6281234@s.whatsapp.net', text: 'hai', fromMe: false, profileName: 'Budi', now: 10000 });
+  assert.deepEqual(pn, { id: 'A', from: '6281234', jid: '6281234@s.whatsapp.net', text: 'hai', fromMe: false, profileName: 'Budi', ad: null, hasImage: false, now: 10000 });
 
   const lid = await toIncoming({ key: { remoteJid: '999@lid', id: 'B' }, message: { conversation: 'hai' } }, { getPNForLID: async () => '6285555@s.whatsapp.net' });
   assert.equal(lid.from, '6285555');
@@ -60,6 +60,11 @@ test('baileys: pesan teks, foto jadi bukti, LID dipetakan ke nomor', async () =>
   const alt = await toIncoming({ key: { remoteJid: '999@lid', remoteJidAlt: '6287777@s.whatsapp.net', id: 'C' }, message: { conversation: 'x' } });
   assert.equal(alt.from, '6287777');
 
+  const fromAd = await toIncoming({
+    key: { remoteJid: '6281@s.whatsapp.net', id: 'D' },
+    message: { extendedTextMessage: { text: 'Halo, saya mau tanya', contextInfo: { conversionSource: 'FB_Ads', externalAdReply: { title: 'Promo Tas', sourceId: '1202', sourceUrl: 'https://fb.me/x', sourceType: 'ad' } } } },
+  });
+  assert.deepEqual(fromAd.ad, { title: 'Promo Tas', sourceId: '1202', sourceUrl: 'https://fb.me/x' });
   assert.equal(await toIncoming({ key: { remoteJid: '123@g.us' }, message: { conversation: 'grup' } }), null);
 });
 

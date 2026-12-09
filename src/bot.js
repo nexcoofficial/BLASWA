@@ -6,6 +6,7 @@
 import { handleMessage, newLead } from './engine/flow.js';
 import { dueFollowUp, markFollowUpSent } from './engine/followup.js';
 import { isAdminCommand, runAdminCommand } from './engine/admin.js';
+import { detectSource } from './engine/source.js';
 
 // hooks (opsional): onUnanswered({ text, phone }) dipanggil saat bot tidak paham,
 // onOrderDone({ phone, productId, variant, qty }) saat pesanan lunas/COD (untuk stok).
@@ -28,7 +29,8 @@ export function createBot({ store, sender, adminNumbers = [], ignoreServiceWindo
     return sender.sendText(to, r.caption);
   }
 
-  async function onIncoming({ from, text, profileName = null, now = Date.now() }) {
+  // ad: info iklan CTWA (kalau ada), media: nama file foto yang dikirim pembeli
+  async function onIncoming({ from, text, profileName = null, now = Date.now(), ad = null, media = null }) {
     const phone = String(from).replace(/\D/g, '');
 
     if (admins.has(phone) && isAdminCommand(text)) {
@@ -39,7 +41,13 @@ export function createBot({ store, sender, adminNumbers = [], ignoreServiceWindo
 
     const lead = store.get(phone) || newLead(phone, now, profileName);
     if (profileName && !lead.profileName) lead.profileName = profileName;
+    if (!lead.source) lead.source = detectSource({ text, ad });
     const result = handleMessage(lead, text, now);
+    lead.unread = (lead.unread || 0) + 1;
+    if (media) {
+      const entry = [...lead.history].reverse().find((h) => h.from === 'customer');
+      if (entry) entry.media = media;
+    }
     store.save(result.lead);
 
     for (const r of result.replies) await sendReply(phone, r);

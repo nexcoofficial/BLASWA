@@ -3,7 +3,7 @@ chcp 65001 >nul
 title Update bot BLASWA
 cd /d "%~dp0"
 rem Node.js portable ada di folder atas (node-v26...). Pakai itu kalau belum ada di PATH.
-where node >nul 2>nul || set "PATH=%~dp0..;%PATH%"
+where node >nul 2>nul || for /d %%D in ("%~dp0..\node-v*" "%~dp0..") do if exist "%%~D\node.exe" set "PATH=%%~D;%PATH%"
 
 echo.
 echo  UPDATE BOT BLASWA

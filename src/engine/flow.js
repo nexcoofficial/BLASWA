@@ -11,6 +11,7 @@
 import { business, formatRupiah } from '../config/business.js';
 import { detectIntents, pickVariant, normalize } from './intents.js';
 import { matchFaq } from './learn.js';
+import { priceFor, sortedTiers } from './pricing.js';
 
 // Status lead yang terlihat di laporan
 export const STATUS = {
@@ -114,9 +115,9 @@ function unitPrice(lead) {
 }
 
 function finalPrice(lead) {
-  const unit = unitPrice(lead);
-  if (unit == null) return null;
-  const sub = unit * (lead.quantity || 1);
+  const p = productOf(lead);
+  if (!p) return null;
+  const sub = priceFor(p, lead.variant, lead.quantity || 1);
   if (!lead.discountPercent) return sub;
   // TEBAKAN: harga setelah diskon dibulatkan ke ribuan terdekat
   return Math.round((sub * (1 - lead.discountPercent / 100)) / 1000) * 1000;
@@ -137,10 +138,19 @@ function callName(lead) {
   return lead.name ? `Kak ${lead.name}` : 'Kak';
 }
 
+// "1 pcs Rp120.000 · 2 pcs Rp190.000"
+export function tierText(p, variantName = null) {
+  const tiers = sortedTiers(p);
+  if (tiers.length < 2) return null;
+  return tiers.map((t) => `${t.qty} pcs ${formatRupiah(priceFor(p, variantName, t.qty))}`).join(' · ');
+}
+
 function productLine(p, i) {
   const habis = soldOut(p) ? ' (stok habis)' : '';
   const vars = (p.variants || []).length ? `\n   Pilihan: ${p.variants.map((v) => v.name).join(', ')}` : '';
-  return `${i + 1}. *${p.name}*: ${formatRupiah(p.price)}${habis}${p.desc ? `\n   ${p.desc}` : ''}${vars}`;
+  const tiers = tierText(p);
+  const price = tiers ? `\n   ${tiers}` : `: ${formatRupiah(p.price)}`;
+  return `${i + 1}. *${p.name}*${tiers ? '' : price}${habis}${tiers ? price : ''}${p.desc ? `\n   ${p.desc}` : ''}${vars}`;
 }
 
 // Katalog: kalau produk sedikit dan ada fotonya, kirim foto satu per satu
@@ -508,8 +518,10 @@ function stagePrompt(lead) {
       return `${p?.name || 'Produk ini'} mau pilihan yang mana, Kak?\n` +
         availableVariants(p).map((v, i) => `${i + 1}. ${v.name}${v.price != null && v.price !== p.price ? ` (${formatRupiah(v.price)})` : ''}`).join('\n') +
         '\nBalas angka atau nama pilihannya ya.';
-    case STAGE.ASK_QTY:
-      return `${itemName(lead)} mau pesan berapa pcs, Kak? Balas angkanya ya (misal: 2).`;
+    case STAGE.ASK_QTY: {
+      const tiers = tierText(p, lead.variant);
+      return `${itemName(lead)} mau pesan berapa pcs, Kak?${tiers ? `\nHarga: ${tiers}` : ''}\nBalas angkanya ya (misal: 2).`;
+    }
     case STAGE.NEGO:
       return `${orderSummary(lead)}. Mau saya proses sekarang? (balas YA)`;
     case STAGE.ASK_ADDRESS:
@@ -644,7 +656,8 @@ function advance(lead, out, now) {
   }
   if (!lead.quantity) {
     lead.stage = STAGE.ASK_QTY;
-    out.replies.push(`Siap, ${itemName(lead)} harganya ${formatRupiah(unitPrice(lead))} per pcs.\n${stagePrompt(lead)}`);
+    const intro = tierText(p, lead.variant) ? `Siap, ${itemName(lead)} 👍` : `Siap, ${itemName(lead)} harganya ${formatRupiah(unitPrice(lead))} per pcs.`;
+    out.replies.push(`${intro}\n${stagePrompt(lead)}`);
     return finish(out, now);
   }
   const left = stockLeft(p, lead.variant);

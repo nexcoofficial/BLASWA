@@ -10,6 +10,7 @@ import { business } from './business.js';
 export const EDITABLE_KEYS = [
   'storeName', 'botName', 'products', 'maxDiscountPercent', 'maxNegoRounds',
   'payment', 'shippingZones', 'followUps', 'paymentReminder', 'blast',
+  'marginRules', 'campaigns',
 ];
 
 const str = (v, field, { max = 2000, required = true } = {}) => {
@@ -42,20 +43,43 @@ function cleanProduct(p, i) {
   if (image && !IMAGE_RE.test(image)) throw new Error(`Foto ${label} tidak valid`);
   const variants = list(p?.variants || [], `Pilihan ${label}`)
     .filter((v) => String(v?.name ?? '').trim())
-    .map((v, j) => ({
-      name: str(v.name, `Nama pilihan ${j + 1} ${label}`, { max: 40 }),
-      price: optNum(v.price, `Harga pilihan ${j + 1} ${label}`, { min: 1 }),
-      stock: optNum(v.stock, `Stok pilihan ${j + 1} ${label}`),
-    }));
+    .map((v, j) => {
+      const vImage = String(v.image || '').trim();
+      if (vImage && !IMAGE_RE.test(vImage)) throw new Error(`Foto pilihan ${j + 1} ${label} tidak valid`);
+      return {
+        name: str(v.name, `Nama pilihan ${j + 1} ${label}`, { max: 60 }),
+        price: optNum(v.price, `Harga pilihan ${j + 1} ${label}`, { min: 1 }),
+        cost: optNum(v.cost, `Modal pilihan ${j + 1} ${label}`),
+        stock: optNum(v.stock, `Stok pilihan ${j + 1} ${label}`),
+        image: vImage,
+      };
+    });
+  // Harga bertingkat (harga total per jumlah). Satu harga per jumlah, diurutkan.
+  const seen = new Set();
+  const tiers = list(p?.tiers || [], `Harga bertingkat ${label}`)
+    .filter((t) => String(t?.qty ?? '').trim() && String(t?.price ?? '').trim())
+    .map((t) => ({
+      qty: num(t.qty, `Jumlah pcs harga bertingkat ${label}`, { min: 1, max: 999 }),
+      price: num(t.price, `Harga bertingkat ${label}`, { min: 1 }),
+    }))
+    .filter((t) => !seen.has(t.qty) && seen.add(t.qty))
+    .sort((a, b) => a.qty - b.qty)
+    .slice(0, 10);
+  const one = tiers.find((t) => t.qty === 1);
+  const source = p?.source?.url ? { type: String(p.source.type || 'link').slice(0, 20), url: str(p.source.url, `Link ${label}`, { max: 500 }) } : null;
   return {
     id: String(i + 1),
-    name: str(p?.name, `Nama ${label}`, { max: 80 }),
-    price: num(p?.price, `Harga ${label}`, { min: 1 }),
+    name: str(p?.name, `Nama ${label}`, { max: 120 }),
+    // Harga 1 pcs ikut harga bertingkat kalau ada
+    price: one ? one.price : num(p?.price, `Harga ${label}`, { min: 1 }),
+    cost: optNum(p?.cost, `Modal ${label}`),
+    tiers,
     image,
     stock: optNum(p?.stock, `Stok ${label}`),
-    desc: str(p?.desc, `Keterangan ${label}`, { max: 300, required: false }),
-    variants: variants.slice(0, 20),
+    desc: str(p?.desc, `Keterangan ${label}`, { max: 600, required: false }),
+    variants: variants.slice(0, 40),
     keywords: words(p?.keywords).slice(0, 20),
+    source,
   };
 }
 
@@ -97,6 +121,19 @@ export function validateSettings(input) {
       text: str(f.text, `Isi follow up ${i + 1}`, { max: 600 }),
     })),
     paymentReminder: str(s.paymentReminder, 'Pengingat bayar', { max: 600, required: false }),
+    marginRules: list(s.marginRules || [], 'Aturan margin').map((r, i) => ({
+      qty: num(r.qty, `Jumlah pcs aturan margin ${i + 1}`, { min: 1, max: 999 }),
+      margin: num(r.margin, `Margin aturan ${i + 1}`),
+    })).sort((a, b) => a.qty - b.qty).slice(0, 10),
+    campaigns: list(s.campaigns || [], 'Link iklan').map((c, i) => {
+      const code = str(c.code, `Kode link ${i + 1}`, { max: 20 }).toUpperCase();
+      if (!/^[A-Z0-9-]{2,20}$/.test(code)) throw new Error(`Kode link ${i + 1} hanya boleh huruf, angka, dan tanda -`);
+      return {
+        code,
+        name: str(c.name, `Nama link ${i + 1}`, { max: 80 }),
+        text: str(c.text, `Pesan awal link ${i + 1}`, { max: 300 }),
+      };
+    }),
     blast: {
       perDay: num(s.blast?.perDay, 'Blast per hari', { min: 1, max: 1000 }),
       minDelaySec: num(s.blast?.minDelaySec, 'Jeda minimal', { min: 5, max: 3600 }),
@@ -107,6 +144,8 @@ export function validateSettings(input) {
   };
   if (!out.products.length) throw new Error('Minimal harus ada 1 produk');
   if (out.products.length > 30) throw new Error('Maksimal 30 produk');
+  const codes = out.campaigns.map((c) => c.code);
+  if (new Set(codes).size !== codes.length) throw new Error('Kode link iklan tidak boleh sama');
   if (!out.shippingZones.length) throw new Error('Minimal harus ada 1 zona ongkir');
   for (const z of out.shippingZones) if (!z.keywords.length) throw new Error(`Zona "${z.name}" belum punya kata kunci kota/provinsi`);
   if (out.blast.minDelaySec > out.blast.maxDelaySec) throw new Error('Jeda minimal tidak boleh lebih besar dari jeda maksimal');
