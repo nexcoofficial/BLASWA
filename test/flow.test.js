@@ -276,3 +276,43 @@ test('lead lama (versi paket) dipindah ke katalog', () => {
   assert.equal(lead.stage, STAGE.OFFER);
   assert.ok(r.replies.length);
 });
+
+test('foto per warna: tanya warna, minta foto, dan pilih warna mengirim fotonya', () => {
+  const setup = (ps) => {
+    ps[0].variants = [
+      { name: 'Hitam / M', price: null, stock: null, image: 'hitam.jpg' },
+      { name: 'Hitam / L', price: null, stock: null, image: '' },
+      { name: 'Navy / M', price: null, stock: null, image: 'navy.jpg' },
+    ];
+  };
+  withProducts(setup, () => {
+    const imgs = (r) => r.replies.filter((x) => typeof x === 'object').map((x) => x.image);
+    const { lead, last } = chat(['halo', 'Ani', '1']);
+    assert.equal(lead.stage, STAGE.ASK_VARIANT);
+    // tanya daftar warna: disebut + ditawari foto
+    let r = handleMessage(lead, 'ada warna apa aja kak?');
+    assert.match(r.replies.join('\n'), /Hitam, Navy[\s\S]*lihat fotonya/);
+    // minta foto warna tertentu: foto dikirim, tahap tidak berubah
+    r = handleMessage(lead, 'boleh lihat yang navy?');
+    assert.deepEqual(imgs(r), ['navy.jpg']);
+    assert.equal(lead.stage, STAGE.ASK_VARIANT);
+    // minta semua warna
+    r = handleMessage(lead, 'minta foto semua warnanya');
+    assert.deepEqual(imgs(r).sort(), ['hitam.jpg', 'navy.jpg']);
+    // pilih angka varian: fotonya ikut terkirim lalu lanjut ke jumlah
+    r = handleMessage(lead, '3');
+    assert.equal(lead.variant, 'Navy / M');
+    assert.deepEqual(imgs(r), ['navy.jpg']);
+    assert.equal(lead.stage, STAGE.ASK_QTY);
+  });
+});
+
+test('foto per warna: varian tanpa foto sendiri memakai foto warna yang sama', () => {
+  withProducts((ps) => {
+    ps[0].variants = [{ name: 'Hitam / M', image: 'hitam.jpg' }, { name: 'Hitam / L', image: '' }];
+  }, () => {
+    const { lead, last } = chat(['halo', 'Ani', '1', '2']);
+    assert.equal(lead.variant, 'Hitam / L');
+    assert.equal(last.replies.find((x) => typeof x === 'object')?.image, 'hitam.jpg');
+  });
+});

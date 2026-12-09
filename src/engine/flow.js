@@ -138,6 +138,50 @@ function itemName(lead) {
   return `${chatName(p)}${lead.variant ? ` (${lead.variant})` : ''}`;
 }
 
+// ---------- Foto per varian (warna) ----------
+const SIZE_PART = /^(xxs|xs|s|m|l|xl|xxl|xxxl|\d+(\s?(cm|gr|kg|ml|pcs?))?)$/i;
+const partsOf = (name) => String(name || '').split(/\s*\/\s*/).map((x) => x.trim()).filter(Boolean);
+const PHOTO_WORD = /\b(foto|fotonya|gambar|gambarnya|pic|pict|picture|lihat|liat|lihatin|kirim|kirimin|share|contoh|keliatan|tunjuk|tunjukin|perlihatkan)\b/i;
+
+// Foto varian: foto varian itu sendiri, atau foto varian lain yang warna/jenisnya sama
+function photoFor(p, name) {
+  const vs = (p?.variants || []).filter((v) => v.image);
+  const exact = vs.find((v) => v.name === name);
+  if (exact) return exact.image;
+  for (const part of partsOf(name)) {
+    if (part.length < 3 || SIZE_PART.test(part)) continue;
+    const m = vs.find((v) => partsOf(v.name).some((x) => normalize(x) === normalize(part)));
+    if (m) return m.image;
+  }
+  return null;
+}
+
+function variantPhotoReply(p, name) {
+  const image = photoFor(p, name);
+  return image ? { image, caption: `${chatName(p)} – ${name} 😊` } : null;
+}
+
+// Pembeli menyebut warna (atau minta foto warna): kirim foto warna itu.
+// Mengembalikan daftar balasan foto, atau null kalau bukan permintaan foto.
+function colorPhotoReplies(lead, text, d, { selecting = false } = {}) {
+  const p = productOf(lead);
+  if (!p || !(p.variants || []).some((v) => v.image)) return null;
+  const wantsPhoto = PHOTO_WORD.test(text);
+  const asking = wantsPhoto || /\bada\b|\?/.test(String(text).toLowerCase());
+  if (!asking || (selecting && !wantsPhoto)) return null;
+  // semua nama warna/jenis yang punya foto
+  const names = [];
+  for (const v of p.variants) for (const part of partsOf(v.name)) {
+    if (part.length >= 3 && !SIZE_PART.test(part) && photoFor(p, part) && !names.some((n) => normalize(n) === normalize(part))) names.push(part);
+  }
+  const named = names.filter((n) => has(d.norm, normalize(n)));
+  if (named.length) return named.slice(0, 4).map((n) => variantPhotoReply(p, n));
+  if (wantsPhoto && /\b(semua|semuanya|all|warna|warnanya|varian|variannya|pilihan|pilihannya)\b/i.test(text)) {
+    return names.slice(0, 6).map((n) => variantPhotoReply(p, n));
+  }
+  return null;
+}
+
 // Varian dua bagian yang banyak (mis. Jenis x Paket = 40 pilihan): ditanya dua langkah
 function twoStep(p) {
   const vars = availableVariants(p);
@@ -355,6 +399,18 @@ export function handleMessage(lead, text, now = Date.now()) {
     }
   }
 
+  // Minta foto warna ("ada yang navy?", "lihat fotonya yang hitam"): kirim fotonya, lanjut alur
+  if ([STAGE.OFFER, STAGE.ASK_VARIANT, STAGE.ASK_QTY, STAGE.NEGO].includes(lead.stage) && productOf(lead)) {
+    const photos = colorPhotoReplies(lead, text, d, { selecting: lead.stage === STAGE.ASK_VARIANT });
+    if (photos?.length) {
+      lead.confused = 0;
+      out.replies.push(...photos);
+      const next = stagePrompt(lead);
+      if (next) out.replies.push(next);
+      return finish(out, now);
+    }
+  }
+
   // Pertanyaan tentang produk (bahan, ukuran, warna, model...): dijawab dari
   // detail produk yang sedang dibahas, lalu lanjut ke langkah berikutnya
   if (productQaAllowed(lead, text, d)) {
@@ -427,6 +483,7 @@ ${next}` : answer);
       if (intents.has('reject')) return markLost(lead, out, now);
       const p = productOf(lead);
       const two = twoStep(p);
+      let sentPhoto = false;
       if (two) {
         const split = (v) => v.name.split(/\s*\/\s*/);
         const longest = (list) => [...list].sort((a, b) => b.length - a.length).find((x) => has(d.norm, normalize(x)));
@@ -440,6 +497,8 @@ ${next}` : answer);
             lead.variantPart = a;
             lead.confused = 0;
             const seconds = two.secondFor(a);
+            const ph = variantPhotoReply(p, a);
+            if (ph) { out.replies.push(ph); sentPhoto = true; }
             if (seconds.length === 1) chosen = `${a} / ${seconds[0]}`;
             else { out.replies.push(stagePrompt(lead)); return finish(out, now); }
           }
@@ -450,10 +509,17 @@ ${next}` : answer);
           if (b) chosen = `${lead.variantPart} / ${b}`;
           else {
             const a = longest(two.first); // ganti jenis
-            if (a && a !== lead.variantPart) { lead.variantPart = a; out.replies.push(stagePrompt(lead)); return finish(out, now); }
+            if (a && a !== lead.variantPart) {
+              lead.variantPart = a;
+              const ph = variantPhotoReply(p, a);
+              if (ph) out.replies.push(ph);
+              out.replies.push(stagePrompt(lead));
+              return finish(out, now);
+            }
           }
         }
         if (chosen) {
+          if (!sentPhoto) { const ph = variantPhotoReply(p, chosen); if (ph) out.replies.push(ph); }
           lead.variant = chosen;
           lead.variantPart = null;
           if (d.quantity && !PACKAGE.test(chosen)) lead.quantity = d.quantity;
@@ -466,6 +532,8 @@ ${next}` : answer);
         lead.variant = v;
         if (d.quantity) lead.quantity = d.quantity;
         lead.confused = 0;
+        const ph = variantPhotoReply(p, v);
+        if (ph) out.replies.push(ph);
         return advance(lead, out, now);
       }
       // Ganti produk dengan menyebut namanya
@@ -764,7 +832,11 @@ function chooseProduct(lead, d, out, now) {
   }
   lead.productId = p.id;
   const v = pickVariant(d.norm.replace(/^(?:no|nomor|nmr|produk|paket|pilih|yang)?\s*\d{1,2}$/, ''), availableVariants(p));
-  if (v) lead.variant = v;
+  if (v) {
+    lead.variant = v;
+    const ph = variantPhotoReply(p, v);
+    if (ph) out.replies.push(ph);
+  }
   if (d.quantity) lead.quantity = d.quantity;
   if (d.intents.has('nego')) return negotiate(lead, '', out, now);
   return advance(lead, out, now);

@@ -884,6 +884,23 @@ function varRow(v = {}) {
     <td><button class="x" title="Hapus">×</button></td>`);
   tr.dataset.image = v.image || '';
   tr.querySelector('.x').onclick = () => tr.remove();
+  // Klik kotak foto untuk unggah foto warna/varian ini
+  const box = tr.querySelector('.vimg');
+  box.style.cursor = 'pointer'; box.title = 'Klik untuk unggah foto varian ini';
+  const fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'image/*'; fi.hidden = true;
+  box.after(fi);
+  box.onclick = () => fi.click();
+  fi.onchange = async () => {
+    const f = fi.files[0]; fi.value = '';
+    if (!f) return;
+    box.style.opacity = '.5';
+    try {
+      const name = (await api('/api/produk/foto', { dataUrl: await shrinkImage(f) })).image;
+      tr.dataset.image = name; box.style.backgroundImage = `url('${photoUrl(name)}')`;
+      toast('Foto varian terpasang. Klik Simpan produk.');
+    } catch (e) { toast(e.message); }
+    box.style.opacity = '';
+  };
   return tr;
 }
 function setVideo(card, name) {
