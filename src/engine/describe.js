@@ -126,7 +126,8 @@ export function answerFromDetail(question, product) {
   // Warna / varian: jawab dari daftar varian
   if ((strong || /\bada\b/.test(q)) && /\b(warna|warnanya|varian|variannya|pilihan|pilihannya|ready apa)\b/.test(q) && (product.variants || []).length) {
     const groups = variantGroups((product.variants || []).filter((v) => v.stock !== 0));
-    if (groups.length) return `Pilihan yang tersedia: ${groups.map((g) => g.join(', ')).join(' · ')}`;
+    const photoHint = (product.variants || []).some((v) => v.image) ? '\nMau lihat fotonya? Sebut saja warnanya, nanti saya kirim 📸' : '';
+    if (groups.length) return `Pilihan yang tersedia: ${groups.map((g) => g.join(', ')).join(' · ')}${photoHint}`;
   }
 
   // "Yang bagus yang mana?" / "bedanya apa?": jelaskan dari detail yang menyebut nama pilihan
