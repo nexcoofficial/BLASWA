@@ -5,11 +5,12 @@
 // ---------- Varian ----------
 
 // Tombol "Share on Messenger" dll. yang ikut terbaca sebagai varian oleh tombol bookmark lama
-const SHARE = /^(share on|bagikan ke|bagikan di)\s+[\p{L}]+\s*(\/\s*)?/iu;
+// Bagian nama varian yang sebenarnya tombol halaman (bagikan, tambah/kurangi jumlah)
+const JUNK_PART = /^(share on\s+\S+|bagikan( ke| di)?\s*\S*|decrease|increase|kurangi|tambah|kuantitas|quantity|[-+])$/i;
 const JUNK_VARIANT = /^(share on|bagikan)\b/i;
 
 export function cleanVariantName(name) {
-  return String(name || '').replace(SHARE, '').replace(/\s+/g, ' ').trim();
+  return String(name || '').split(/\s*\/\s*/).map((p) => p.trim()).filter((p) => p && !JUNK_PART.test(p)).join(' / ');
 }
 
 // Bersihkan nama varian, buang yang kosong/sampah, gabungkan yang namanya sama
@@ -22,7 +23,9 @@ export function cleanVariants(list = []) {
     const key = name.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ ...v, name });
+    const changed = name !== String(v?.name || '').trim();
+    // Kalau nama berubah, status 'habis' hasil membaca tombol sampah tidak bisa dipercaya
+    out.push(changed ? { ...v, name, soldOut: false } : { ...v, name });
   }
   return out;
 }
@@ -43,6 +46,8 @@ export function variantGroups(variants = []) {
 // ---------- Deskripsi ----------
 
 const SEO = /(harga murah di shopee|gratis ongkir|promo cod|cashback|cek review|beli .* di shopee|shopee)/i;
+// Kalimat basa-basi toko yang tidak menjelaskan produk
+const SHOP_TALK = /(selamat datang|toko (resmi|kami)|kami adalah|semua produk di toko|tentang (kualitas|evaluasi|pengiriman|layanan)|bintang( lima| 5)?|ulasan|komentar|terima ?kasih|ikuti toko|follow|informasi pribadi|dikirim dalam \d|pesanan anda|silakan tinggalkan|jangan ragu|happy shopping|selamat berbelanja)/i;
 const SHOUT = (l) => l.length > 25 && l === l.toUpperCase() && /[A-Z]/.test(l);
 
 function sentenceCase(l) {
@@ -57,7 +62,8 @@ export function detailLines(text) {
     .replace(/\r/g, '')
     .split(/\n+/)
     .map((l) => l.replace(/^[\s\-•*▪●◆◇►▶✓✔✅☑️⭐✨🔥👉➡️➤>]+/u, '').replace(/\s+/g, ' ').trim())
-    .filter((l) => l && !/^#/.test(l) && !SEO.test(l) && !/^(#\S+\s*)+$/.test(l));
+    .map((l) => l.replace(/^[~=_*\s]+|[~=_*\s]+$/g, '').trim())
+    .filter((l) => l && !/^#/.test(l) && !SEO.test(l) && !SHOP_TALK.test(l) && !/^(#\S+\s*)+$/.test(l));
 }
 
 // Detail lengkap yang disimpan (dipakai bot menjawab pertanyaan)
@@ -142,4 +148,17 @@ export function answerFromDetail(question, product) {
   }
   const out = [...hits].slice(0, 4).map((l) => (l.length > 200 ? l.slice(0, 197).replace(/\s\S*$/, '') + '…' : l));
   return out.length ? out.join('\n') : null;
+}
+
+// ---------- Nama produk ----------
+
+// Nama Shopee sering berupa deretan kata kunci dipisah "/" dan diawali promo.
+// Ambil bagian yang paling menjelaskan produk, maksimal ~80 huruf.
+const NAME_PROMO = /^(jual|ready|ready stock|promo|sale|diskon|cod|kirim (dalam|hari ini)|bisa cod|termurah|terlaris|best seller|original|ori|new|baru|gratis)\b/i;
+export function cleanName(name) {
+  const parts = String(name || '').replace(/^jual\s+/i, '').split(/\s*[/|]\s*/).map((p) => p.replace(/[\[\]【】]/g, '').trim()).filter(Boolean);
+  const good = parts.filter((p) => !NAME_PROMO.test(p) && !/\b\d+\s*jam\b/i.test(p));
+  let n = (good[0] || parts[0] || '').trim();
+  if (n.length > 80) n = n.slice(0, 80).replace(/\s\S*$/, '');
+  return n;
 }

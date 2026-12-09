@@ -59,7 +59,7 @@
   };
 
   // Tombol yang bukan varian: bagikan, beli, chat, favorit, dll.
-  const SKIP = /beli|keranjang|chat|ikuti|kunjungi|share|bagikan|messenger|facebook|pinterest|twitter|whatsapp|telegram|salin|copy|favorit|suka|laporkan|kupon|voucher/i;
+  const SKIP = /beli|keranjang|chat|ikuti|kunjungi|share|bagikan|messenger|facebook|pinterest|twitter|whatsapp|telegram|salin|copy|favorit|suka|laporkan|kupon|voucher|decrease|increase|kurangi|tambah|kuantitas|quantity|^[-+]$/i;
 
   // Grup varian: tombol-tombol pilihan (Warna, Ukuran...) di bagian atas halaman
   const readVariantGroups = () => {

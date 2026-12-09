@@ -1074,7 +1074,7 @@ async function openImport(data) {
   data = { ...data, variants: D.cleanVariants(data.variants || []) };
   imp = data;
   go('produk');
-  $('impName').value = String(data.name || '').replace(/^jual\s+/i, '');
+  $('impName').value = D.cleanName(data.name);
   $('impCost').value = data.cost || '';
   $('impRange').textContent = data.costMax && data.costMax !== data.cost ? `di Shopee ${rupiah(data.cost)} – ${rupiah(data.costMax)}` : '';
   const detail = D.cleanDetail(data.detail || data.desc || '');

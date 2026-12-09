@@ -8,7 +8,7 @@
 //    biasanya nama, foto utama, dan deskripsi. Harga/varian diisi manual.
 // Kalau dua-duanya gagal, pemilik toko bisa pakai tombol bookmark "Ambil ke BLASWA".
 
-import { cleanDetail, cleanVariants, shortDesc } from './describe.js';
+import { cleanDetail, cleanName, cleanVariants, shortDesc } from './describe.js';
 
 const SHOPEE_HOST = /(^|\.)(shopee\.co\.id|shope\.ee|shp\.ee)$/i;
 const IMG = 'https://down-id.img.susercontent.com/file/';
@@ -52,7 +52,7 @@ export function fromApi(json, url) {
   const min = money(it.price_min || it.price);
   const max = money(it.price_max || it.price);
   return {
-    name: String(it.name || it.title).trim(),
+    name: cleanName(it.name || it.title),
     cost: min,
     costMax: max,
     desc: shortDesc(it.description, it.name || it.title),
@@ -77,7 +77,7 @@ export function fromMeta(html, url) {
   const priceText = desc.match(/Rp\s?([\d.]+)/);
   const cost = priceMeta || (priceText ? Number(priceText[1].replace(/\./g, '')) : null);
   const image = get('og:image');
-  return { name: name.replace(/^jual\s+/i, ''), cost, costMax: cost, desc: shortDesc(desc, name), detail: cleanDetail(desc), images: image ? [image] : [], variants: [], url, via: 'preview' };
+  return { name: cleanName(name), cost, costMax: cost, desc: shortDesc(desc, name), detail: cleanDetail(desc), images: image ? [image] : [], variants: [], url, via: 'preview' };
 }
 
 // Ikuti link pendek (shope.ee / id.shp.ee) sampai ke halaman produk, hanya di domain Shopee

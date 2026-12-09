@@ -45,3 +45,12 @@ test('bot: pertanyaan bahan dijawab dari detail, lalu lanjut tanya pilihan', () 
     assert.equal(lead.variant, 'Hitam');
   } finally { business.products = saved; }
 });
+
+test('nama Shopee panjang dipendekkan, tombol jumlah bukan varian, basa-basi toko dibuang', async () => {
+  const { cleanName } = await import('../src/engine/describe.js');
+  assert.equal(cleanName('Kirim dalam 24 jam / Cincin terapi magnet kesehatan / Cincin pasangan berlapis emas'), 'Cincin terapi magnet kesehatan');
+  const v = cleanVariants([{ name: 'hitam / Decrease', soldOut: true }, { name: 'hitam / Increase', soldOut: true }, { name: 'emas / Increase' }]);
+  assert.deepEqual(v.map((x) => [x.name, x.soldOut]), [['hitam', false], ['emas', false]]);
+  const s = shortDesc('~~~☀Selamat datang di toko resmi kami☀~~~\nBahan: Pelapis Perak\nTentang kualitas produk: semua asli\nsilakan tinggalkan bintang lima, terima kasih~', 'Cincin');
+  assert.equal(s, 'Bahan: Pelapis Perak');
+});
