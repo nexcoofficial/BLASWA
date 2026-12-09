@@ -237,6 +237,17 @@ function productLine(p, i) {
   return `${i + 1}. *${p.name}*${tiers ? '' : price}${habis}${tiers ? price : ''}${p.desc ? `\n   ${p.desc}` : ''}${vars}`;
 }
 
+// Keterangan foto bergaya kartu produk: nama, harga, pilihan, dan cara memesan
+function cardCaption(p, i) {
+  const tiers = tierText(p);
+  const lines = [`*${p.name}*`, tiers || formatRupiah(p.price)];
+  if (p.desc) lines.push(p.desc);
+  if ((p.variants || []).length) lines.push(`Pilihan: ${variantGroups(p.variants).map((g) => g.join(', ')).join(' · ')}`);
+  if (soldOut(p)) lines.push('(stok habis)');
+  else lines.push(`🛒 Mau pesan? Balas *${i + 1}*`);
+  return lines.join('\n');
+}
+
 // Katalog: kalau produk sedikit dan ada fotonya, kirim foto satu per satu
 // dengan keterangan; sisanya sebagai daftar teks.
 export function catalogReplies(lead) {
@@ -245,7 +256,7 @@ export function catalogReplies(lead) {
   const usePhotos = list.length <= MAX_PHOTO_PRODUCTS;
   const textLines = [];
   list.forEach((p, i) => {
-    if (usePhotos && p.image) out.push({ image: p.image, caption: productLine(p, i) });
+    if (usePhotos && p.image) out.push({ image: p.image, caption: cardCaption(p, i) });
     else textLines.push(productLine(p, i));
   });
   const head = out.length ? '' : `${callName(lead)}, ini produk kami:\n`;

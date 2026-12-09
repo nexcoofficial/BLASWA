@@ -243,7 +243,7 @@ test('katalog dikirim dengan foto kalau produk punya foto', () => {
     const { lead, last } = chat(['halo', 'Ani']);
     const photo = last.replies.find((x) => typeof x === 'object');
     assert.equal(photo.image, 'tas.jpg');
-    assert.match(photo.caption, /Tas Ransel Kanvas/);
+    assert.match(photo.caption, /Tas Ransel Kanvas[\s\S]*Rp149\.000[\s\S]*Balas \*1\*/);
     assert.match(lead.history.at(-2).text, /^\[foto\]/);
   });
 });
