@@ -37,6 +37,21 @@ const words = (v) => (Array.isArray(v) ? v : String(v || '').split(/[,\n]/))
 // Nama file foto produk: hanya huruf/angka/-/_ dan .jpg/.png/.webp (tidak boleh keluar folder)
 const IMAGE_RE = /^[a-z0-9_-]{1,80}\.(jpg|jpeg|png|webp)$/i;
 
+// ID produk tetap walau produk lain dihapus, supaya pembeli yang sedang memesan
+// dan produk blast tidak tertukar. Produk baru dapat nomor setelah yang terbesar.
+function stableIds(raw, products) {
+  const used = new Set();
+  const ok = (id) => /^\d{1,6}$/.test(id) && !used.has(id);
+  for (const [i, p] of products.entries()) {
+    const id = String(raw[i]?.id ?? '');
+    p.id = ok(id) ? id : null;
+    if (p.id) used.add(p.id);
+  }
+  let next = Math.max(0, ...[...used].map(Number)) + 1;
+  for (const p of products) if (!p.id) { p.id = String(next++); used.add(p.id); }
+  return products;
+}
+
 function cleanProduct(p, i) {
   const label = `produk ${i + 1}`;
   const image = String(p?.image || '').trim();
@@ -99,7 +114,7 @@ export function validateSettings(input) {
   const out = {
     storeName: str(s.storeName, 'Nama toko', { max: 80 }),
     botName: str(s.botName, 'Nama asisten', { max: 40 }),
-    products: list(s.products, 'Produk').map((p, i) => cleanProduct(p, i)),
+    products: stableIds(list(s.products, 'Produk'), list(s.products, 'Produk').map((p, i) => cleanProduct(p, i))),
     maxDiscountPercent: num(s.maxDiscountPercent, 'Diskon maksimal', { max: 90 }),
     maxNegoRounds: num(s.maxNegoRounds, 'Jumlah nego', { min: 1, max: 5 }),
     payment: {

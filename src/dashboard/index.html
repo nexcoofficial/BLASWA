@@ -268,6 +268,7 @@
               <div class="mode" title="Siapa yang membalas pembeli ini">
                 <button id="mBot" class="bot">Bot</button><button id="mAdm" class="adm">Admin</button>
               </div>
+              <button class="btn bad" id="chDel" title="Hapus percakapan ini">Hapus</button>
             </div>
           </div>
           <div class="msgs" id="msgs"><div class="empty"><b>Pilih percakapan</b><br>Pesan pembeli masuk di sini. Bot tetap membalas otomatis sampai Anda mengambil alih atau membalas sendiri.</div></div>
@@ -682,7 +683,7 @@ function renderDetail(l) {
   const p = (settings?.products || []).find((x) => x.id === l.productId);
   const stageName = { new: 'Baru', ask_name: 'Tanya nama', offer: 'Lihat katalog', ask_variant: 'Pilih varian', ask_qty: 'Pilih jumlah', nego: 'Nego', ask_address: 'Minta alamat', ask_province: 'Tanya kota', wait_payment: 'Menunggu transfer', done: 'Selesai', handoff: 'Ditangani admin', lost: 'Batal', optout: 'Berhenti' }[l.stage] || l.stage;
   const row = (k, v) => (v ? `<dt>${k}</dt><dd>${v}</dd>` : '');
-  const src = l.source ? (l.source.type === 'ctwa' ? `Iklan CTWA${l.source.title ? `<br><span class="muted">${esc(l.source.title)}</span>` : ''}` : `Link ${esc(l.source.code)}<br><span class="muted">${esc(l.source.name)}</span>`) : 'Langsung';
+  const src = l.source ? (l.source.type === 'ctwa' ? `Iklan CTWA${l.source.title ? `<br><span class="muted">${esc(l.source.title)}</span>` : ''}` : l.source.type === 'blast' ? `Blast${l.source.name ? `<br><span class="muted">${esc(l.source.name)}</span>` : ''}` : `Link ${esc(l.source.code)}<br><span class="muted">${esc(l.source.name)}</span>`) : 'Langsung';
   $('detail').innerHTML = `
     <h3>Pembeli</h3><dl class="kv">${row('Nomor', '+' + esc(l.phone))}${row('Nama', esc(l.name || l.profileName || '-'))}${row('Sumber', src)}${row('Masuk', fmtTime(l.createdAt))}</dl>
     <h3>Pesanan</h3><dl class="kv">${row('Tahap', esc(stageName))}${row('Produk', p ? esc(p.name) + (l.variant ? ` (${esc(l.variant)})` : '') : '-')}${row('Jumlah', l.quantity ? l.quantity + ' pcs' : '')}${row('Diskon', l.discountPercent ? l.discountPercent + '%' : '')}${row('Ongkir', l.shippingFee != null ? `${rupiah(l.shippingFee)} (${esc(l.shippingZone)})` : '')}${row('Bayar', esc(l.payment || ''))}</dl>
@@ -697,6 +698,19 @@ async function setMode(admin) {
 }
 $('mBot').onclick = () => setMode(false);
 $('mAdm').onclick = () => setMode(true);
+$('chDel').onclick = async () => {
+  if (!current) return;
+  const name = currentLead?.name || currentLead?.profileName || '+' + current;
+  if (!confirm(`Hapus percakapan dengan ${name}? Riwayat chat dan data pesanannya hilang dan tidak bisa dikembalikan. Kalau orang ini chat lagi, bot melayaninya dari awal.`)) return;
+  try {
+    await api(`/api/leads/${current}/hapus`, {});
+    conv = conv.filter((x) => x.phone !== current);
+    current = null; currentLead = null; lastSig = '';
+    $('chatHead').hidden = true; $('composer').hidden = true; $('detail').innerHTML = '';
+    $('msgs').innerHTML = '<div class="empty"><b>Percakapan dihapus</b></div>';
+    renderConvList(); toast('Percakapan dihapus');
+  } catch (e) { toast(e.message); }
+};
 $('chStatus').onchange = async () => { await api(`/api/leads/${current}/status`, { status: $('chStatus').value }); lastSig = ''; loadInbox(); };
 
 async function send(payload) {
@@ -848,6 +862,7 @@ function prodCard(p = {}, open = false) {
       <div class="bar" style="margin-top:14px"><button class="btn sm bad delP">Hapus produk</button></div>
     </div>`);
   d.dataset.source = p.source ? JSON.stringify(p.source) : '';
+  d.dataset.id = p.id || '';
   d.querySelector('.tiers').append(...(p.tiers || []).map(tierRow));
   d.querySelector('.vars').append(...(p.variants || []).map(varRow));
   d.querySelector('.prod-h').onclick = () => d.classList.toggle('open');
@@ -863,7 +878,13 @@ function prodCard(p = {}, open = false) {
     if (m1 != null) d.querySelectorAll('.vars tr').forEach((r) => { const c = +r.querySelector('.v-cost').value; if (c && c !== cost) r.querySelector('.v-price').value = roundUp(c + m1); });
     prodSummary(d);
   };
-  d.querySelector('.delP').onclick = () => { if (confirm('Hapus produk ini? Baru benar-benar terhapus setelah Simpan.')) { d.remove(); renumber(); } };
+  d.querySelector('.delP').onclick = async () => {
+    if (!confirm('Hapus produk ini? Langsung terhapus dan tidak dipakai bot lagi.')) return;
+    d.remove(); renumber();
+    const msg = document.querySelector('#produk .savebar .msg');
+    if (await save(msg)) toast('Produk dihapus');
+    else { toast('Gagal menghapus, lihat pesan di bawah daftar produk'); fillSettings(await api('/api/settings')); }
+  };
   const file = d.querySelector('input[type=file]');
   d.querySelector('.phup').onclick = () => file.click();
   d.querySelector('.phdel').onclick = () => setPhoto(d, '');
@@ -881,6 +902,7 @@ function prodCard(p = {}, open = false) {
 }
 function collectProducts() {
   return [...$('products').children].map((c) => ({
+    id: c.dataset.id || '',
     name: c.querySelector('.p-name').value, price: c.querySelector('.p-price').value, cost: c.querySelector('.p-cost').value,
     stock: c.querySelector('.p-stock').value, desc: c.querySelector('.p-desc').value,
     keywords: c.querySelector('.p-kw').value, image: c.dataset.image || '',
