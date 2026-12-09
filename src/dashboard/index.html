@@ -399,6 +399,7 @@
           <label class="f">Produk yang dikirim</label>
           <select id="blastProduct" autocomplete="off"></select>
           <p class="muted small" style="margin-top:4px">Foto produk dikirim dengan pesan ini sebagai keterangan. Kalau penerima membalas, bot langsung melayani produk ini (tanya varian, jumlah, alamat).</p>
+          <div class="bar" style="margin:8px 0"><button class="btn" id="blastAuto" type="button">✨ Buat pesan otomatis</button><span class="muted small">Klik lagi untuk versi lain. Tetap bisa diedit.</span></div>
           <textarea id="blastMessage" style="min-height:150px" autocomplete="off"></textarea>
           <label class="f">Contoh hasil</label>
           <div class="b bot" style="max-width:100%"><img id="blastPhoto" alt="" style="display:none;max-width:220px;border-radius:8px;margin-bottom:6px"><div id="blastPreview"></div></div>
@@ -1169,7 +1170,53 @@ function updateBlastPreview() {
 }
 $('blastList').oninput = () => { blastDirty = true; updateBlastPreview(); };
 $('blastMessage').oninput = () => { blastDirty = true; updateBlastPreview(); };
-$('blastProduct').onchange = () => { blastDirty = true; updateBlastPreview(); };
+$('blastProduct').onchange = () => {
+  blastDirty = true;
+  if (!$('blastMessage').value.trim()) $('blastMessage').value = autoBlastMessage();
+  updateBlastPreview();
+};
+
+// Pesan blast otomatis dari data produk (tanpa AI): nama pendek, keunggulan,
+// varian, harga, ajakan membalas. {a|b} dipilih acak per penerima supaya pesan tidak kembar.
+let autoStyle = 0;
+function shortName(name) {
+  let n = String(name || '').replace(/\s*[\[(|].*$/, '').trim();
+  let words = n.split(/\s+/);
+  // Potong sebelum kata keterangan (bahan, untuk, model...) supaya nama tetap pendek
+  const cut = words.findIndex((w, i) => i >= 2 && /^(bahan|untuk|dengan|model|cocok|termurah|terlaris|original|ori|murah|premium|ukuran|size|bisa|dan)$/i.test(w));
+  if (cut > 0) words = words.slice(0, cut);
+  n = words.slice(0, 6).join(' ');
+  if (n === n.toUpperCase()) n = n.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+  return n;
+}
+function firstPoint(desc) {
+  const lines = String(desc || '').split(/\n+/).map((l) => l.replace(/^[-•*✓✔️\d.)\s]+/, '').trim())
+    .filter((l) => l.length > 15 && !/^(keunggulan|deskripsi|spesifikasi|detail)/i.test(l) && !/shopee|gratis ongkir|cashback/i.test(l));
+  let t = (lines[0] || '').split(/(?<=[.!?])\s/)[0];
+  if (t.length > 140) t = t.slice(0, 137).replace(/\s\S*$/, '') + '…';
+  return t;
+}
+function autoBlastMessage() {
+  const p = (settings?.products || []).find((x) => x.id === $('blastProduct').value);
+  if (!p) return '{Halo|Hai} Kak {nama} 👋\nKami dari ' + (settings?.storeName || 'toko kami') + '. Ada produk baru nih, mau saya kirimkan katalognya?';
+  const nm = shortName(p.name);
+  const point = firstPoint(p.desc);
+  const vars = (p.variants || []).filter((v) => v.stock !== 0).map((v) => v.name).slice(0, 8);
+  const styles = [
+    () => [`{Halo|Hai|Permisi} Kak {nama} 👋`, `{Ada|Lagi ada} *${nm}* {nih|lho} 😊`, '',
+      point && `✨ ${point}`, vars.length && `🎨 Pilihan: ${vars.join(', ')}`, `💰 {harga}`, '',
+      `{Mau saya kirimkan detailnya, Kak?|Minat, Kak? Balas *MAU* ya 🙏|Kalau minat, balas pesan ini ya Kak 😊}`],
+    () => [`{Halo|Hai} Kak {nama} 😊`, `{Lagi cari|Butuh} ${nm.toLowerCase()}? {Pas banget|Kebetulan} kami ada stok {baru|terbaru}.`, '',
+      point, vars.length && `Tersedia: ${vars.join(', ')}`, `Harga: {harga}`, '',
+      `{Balas *MAU* kalau tertarik ya Kak|Mau dibantu pilih warna dan ukurannya, Kak?}`],
+    () => [`{Permisi|Halo} Kak {nama} 🙏`, `Info {singkat|produk} dari ${settings?.storeName || 'kami'}:`, `*${nm}*`, '',
+      point && `👉 ${point}`, vars.length && `👉 Varian: ${vars.join(', ')}`, `👉 {harga}`, '',
+      `{Stok terbatas, mau diamankan satu, Kak?|Mau lihat foto lainnya, Kak?}`],
+  ];
+  const lines = styles[autoStyle++ % styles.length]().filter((l) => l !== false && l !== 0 && l != null);
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+$('blastAuto').onclick = () => { blastDirty = true; $('blastMessage').value = autoBlastMessage(); updateBlastPreview(); };
 async function saveBlast(msgEl) {
   await api('/api/blast', { list: $('blastList').value, message: $('blastMessage').value, productId: $('blastProduct').value });
   blastDirty = false;
