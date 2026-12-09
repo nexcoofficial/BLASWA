@@ -1286,7 +1286,7 @@ function autoBlastMessage() {
   const nm = shortName(p.name);
   const point = firstPoint(p.desc);
   const groups = groupVariants((p.variants || []).filter((v) => v.stock !== 0));
-  const vars = groups.length ? [groups.map((g) => g.slice(0, 8).join(', ')).join(' · ')] : [];
+  const vars = groups.length ? [groups.map((g) => g.slice(0, 5).join(', ') + (g.length > 5 ? ', dll' : '')).join(' · ')] : [];
   const styles = [
     () => [`{Halo|Hai|Permisi} Kak {nama} 👋`, `{Ada|Lagi ada} *${nm}* {nih|lho} 😊`, '',
       point && point.split("\n").map((l) => `✨ ${l}`).join("\n"), vars.length && `🎨 Pilihan: ${vars.join(', ')}`, `💰 {harga}`, '',

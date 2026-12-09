@@ -54,3 +54,38 @@ test('nama Shopee panjang dipendekkan, tombol jumlah bukan varian, basa-basi tok
   const s = shortDesc('~~~☀Selamat datang di toko resmi kami☀~~~\nBahan: Pelapis Perak\nTentang kualitas produk: semua asli\nsilakan tinggalkan bintang lima, terima kasih~', 'Cincin');
   assert.equal(s, 'Bahan: Pelapis Perak');
 });
+
+test('bot: varian banyak ditanya dua langkah, paket tidak ditanya jumlah, nama pendek', async () => {
+  const saved = JSON.parse(JSON.stringify(business.products));
+  try {
+    const types = ['OSB Tipis', 'OSB Gerigi', 'HPP Tipis', 'HPP Gerigi'];
+    const packs = ['1 pc + bonus', '3 pcs + bonus', '1 box (10 pcs+b)'];
+    business.products = [{ id: '6', name: 'Kondom Bergerigi Premium - Pilihan Tipis dan Berduri - 10X Lebih Puas OSAKA', price: 168000, tiers: [], image: '', stock: null, desc: '', detail: 'OSB Tipis: lebih tipis, terasa natural\nHPP Gerigi: ada gerigi', keywords: ['kondom'],
+      variants: types.flatMap((t) => packs.map((k) => ({ name: `${t} / ${k}`, price: null, stock: null }))) }];
+    const lead = newLead('6289', 1);
+    lead.blastProductId = '6';
+    let out = handleMessage(lead, 'mau kak', 1);
+    let text = out.replies.map((r) => (typeof r === 'string' ? r : r.caption)).join('\n');
+    assert.match(text, /Kondom Bergerigi Premium mau yang mana/);
+    assert.doesNotMatch(text, /10X Lebih Puas/);
+    assert.match(text, /4\. HPP Gerigi/);
+    out = handleMessage(lead, 'yang bagus yang mana kak?', 2);
+    assert.match(out.replies.join('\n'), /OSB Tipis: lebih tipis/);
+    out = handleMessage(lead, '3', 3);
+    assert.equal(lead.variantPart, 'HPP Tipis');
+    assert.match(out.replies.join('\n'), /1\. 1 pc \+ bonus/);
+    out = handleMessage(lead, '2', 4);
+    assert.equal(lead.variant, 'HPP Tipis / 3 pcs + bonus');
+    assert.equal(lead.quantity, 1);
+    assert.equal(lead.stage, STAGE.ASK_ADDRESS);
+  } finally { business.products = saved; }
+});
+
+test('bot: "sudah" tanpa foto bukti diminta kirim foto, tidak dioper ke admin', () => {
+  const lead = newLead('6288', 1);
+  Object.assign(lead, { stage: STAGE.WAIT_PAYMENT, productId: business.products[0].id, variant: 'Hitam', quantity: 1, shippingFee: 10000, shippingZone: 'Jawa' });
+  let out = handleMessage(lead, 'Itu sudah', 1);
+  assert.match(out.replies.join('\n'), /foto bukti transfer/);
+  out = handleMessage(lead, 'sudah kak', 2);
+  assert.equal(lead.stage, STAGE.WAIT_PAYMENT);
+});

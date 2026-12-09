@@ -105,7 +105,7 @@ const TOPICS = [
   { ask: /\b(garansi|rusak|awet|tahan)\b/, find: /\b(garansi|awet|tahan|kuat)\b/i },
   { ask: /\b(baterai|batre|cas|charge|daya|watt|volt)\b/, find: /\b(baterai|battery|cas|charge|usb|daya|watt|volt|mah)\b/i },
   { ask: /\b(cara pakai|cara pemakaian|cara menggunakan|pakainya|gimana pakai)\b/, find: /\b(cara|pemakaian|penggunaan|gunakan|pakai)\b/i },
-  { ask: /\b(isi|isinya|dapat apa|dapet apa|kelengkapan|paket)\b/, find: /\b(isi|kelengkapan|paket|termasuk|sudah dapat|free|bonus)\b/i },
+  { ask: /\b(isi|isinya|dapat apa|dapet apa|dapat berapa|dapet berapa|kelengkapan|paket|paketnya|bonus|bonusnya)\b/, find: /\b(isi|kelengkapan|paket|termasuk|sudah dapat|free|bonus)\b/i },
   { ask: /\b(cocok|buat siapa|untuk siapa|anak|dewasa|cowok|cewek|pria|wanita|remaja)\b/, find: /\b(cocok|untuk|pria|wanita|anak|dewasa|remaja|unisex)\b/i },
   { ask: /\b(model|modelnya|motif|kerah|lengan|bentuk)\b/, find: /\b(model|motif|kerah|lengan|bentuk|desain|design)\b/i },
 ];
@@ -127,6 +127,15 @@ export function answerFromDetail(question, product) {
   if ((strong || /\bada\b/.test(q)) && /\b(warna|warnanya|varian|variannya|pilihan|pilihannya|ready apa)\b/.test(q) && (product.variants || []).length) {
     const groups = variantGroups((product.variants || []).filter((v) => v.stock !== 0));
     if (groups.length) return `Pilihan yang tersedia: ${groups.map((g) => g.join(', ')).join(' · ')}`;
+  }
+
+  // "Yang bagus yang mana?" / "bedanya apa?": jelaskan dari detail yang menyebut nama pilihan
+  if (/\b(bagus|terbaik|rekomendasi|rekomen|rekom|recommended|laris|favorit|beda|bedanya|perbedaan|enak|cocok yang mana)\b/.test(q) && (product.variants || []).length) {
+    const groups = variantGroups(product.variants);
+    const names = groups.flat().map((n) => n.toLowerCase()).filter((n) => n.length >= 3);
+    const about = lines.filter((l) => names.some((n) => l.toLowerCase().includes(n))).slice(0, 4);
+    if (about.length) return about.join('\n');
+    return `Tergantung selera Kakak 😊 Pilihannya: ${groups[0].join(', ')}.`;
   }
 
   if (!lines.length) return null;

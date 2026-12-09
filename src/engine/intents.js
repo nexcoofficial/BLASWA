@@ -42,7 +42,7 @@ export function normalize(text) {
 }
 
 // Cocokkan kata utuh atau frasa, supaya "ga" tidak cocok dengan "harga".
-function has(norm, phrase) {
+export function has(norm, phrase) {
   const re = new RegExp(`(^|\\s)${phrase.replace(/\s+/g, '\\s+')}(\\s|$)`);
   return re.test(norm);
 }
