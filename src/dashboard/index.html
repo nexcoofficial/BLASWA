@@ -395,10 +395,13 @@
         </div>
         <div class="box">
           <h2>Isi pesan</h2>
-          <p class="sub"><code>{nama}</code> diganti nama dari daftar. <code>{Halo|Hai}</code> dipilih acak.</p>
+          <p class="sub"><code>{nama}</code> diganti nama dari daftar. <code>{Halo|Hai}</code> dipilih acak. <code>{produk}</code> dan <code>{harga}</code> diisi dari produk yang dipilih.</p>
+          <label class="f">Produk yang dikirim</label>
+          <select id="blastProduct" autocomplete="off"></select>
+          <p class="muted small" style="margin-top:4px">Foto produk dikirim dengan pesan ini sebagai keterangan. Kalau penerima membalas, bot langsung melayani produk ini (tanya varian, jumlah, alamat).</p>
           <textarea id="blastMessage" style="min-height:150px" autocomplete="off"></textarea>
           <label class="f">Contoh hasil</label>
-          <div class="b bot" id="blastPreview" style="max-width:100%"></div>
+          <div class="b bot" style="max-width:100%"><img id="blastPhoto" alt="" style="display:none;max-width:220px;border-radius:8px;margin-bottom:6px"><div id="blastPreview"></div></div>
         </div>
       </div>
       <div class="box">
@@ -620,7 +623,7 @@ function renderConvList() {
       <div class="av">${esc(initials(convName(c)))}</div>
       <div class="nm">${esc(convName(c))}</div><div class="tm">${fmtShort(c.at)}</div>
       <div class="pv">${esc(pv.slice(0, 90))}</div>${c.unread ? `<div class="ub">${c.unread}</div>` : '<div></div>'}
-      <div class="tags">${c.stage === 'handoff' ? '<span class="tag admin">Admin</span>' : ''}${c.status !== 'baru' ? `<span class="tag ${esc(c.status)}">${esc(c.status)}</span>` : ''}${c.source ? `<span class="tag ad" title="${esc(c.sourceLabel)}">${c.source.type === 'ctwa' ? 'Iklan' : esc(c.source.code)}</span>` : ''}</div>
+      <div class="tags">${c.stage === 'handoff' ? '<span class="tag admin">Admin</span>' : ''}${c.status !== 'baru' ? `<span class="tag ${esc(c.status)}">${esc(c.status)}</span>` : ''}${c.source ? `<span class="tag ad" title="${esc(c.sourceLabel)}">${c.source.type === 'ctwa' ? 'Iklan' : c.source.type === 'blast' ? 'Blast' : esc(c.source.code)}</span>` : ''}</div>
     </div>`;
   }).join('') || `<p class="muted small" style="padding:14px">${conv.length ? 'Tidak ada yang cocok.' : 'Belum ada percakapan. Pesan pembeli akan muncul di sini.'}</p>`;
 }
@@ -1144,6 +1147,11 @@ async function loadIklan() {
 let blastDirty = false;
 async function loadBlast() {
   const f = await api('/api/blast');
+  if (!settings) settings = await api('/api/settings');
+  const sel = $('blastProduct');
+  const cur = blastDirty ? sel.value : f.productId;
+  sel.replaceChildren(new Option('Tanpa produk (teks saja)', ''), ...settings.products.map((p) => new Option(p.name, p.id)));
+  sel.value = cur || '';
   if (!blastDirty) { $('blastList').value = f.list; $('blastMessage').value = f.message; }
   updateBlastPreview();
   renderBlastState((await api('/api/state')).blast, $('blastState'));
@@ -1152,13 +1160,18 @@ function updateBlastPreview() {
   const lines = $('blastList').value.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#'));
   $('blastCount').textContent = `${lines.length} nomor`;
   const name = (lines[0] || '').split(/[,;\t]/).slice(1).join(' ').trim() || 'Kak';
+  const p = (settings?.products || []).find((x) => x.id === $('blastProduct').value);
+  const tiers = p?.tiers?.length ? p.tiers.map((t) => `${t.qty} pcs ${rupiah(t.price)}`).join(' · ') : rupiah(p?.price);
+  $('blastPhoto').style.display = p?.image ? '' : 'none';
+  if (p?.image) $('blastPhoto').src = photoUrl(p.image);
   $('blastPreview').textContent = $('blastMessage').value
-    .replace(/\{nama\}/gi, name).replace(/\{([^{}]*\|[^{}]*)\}/g, (_, o) => o.split('|')[0]).replace(/Kak Kak/g, 'Kak') || '(pesan masih kosong)';
+    .replace(/\{nama\}/gi, name).replace(/\{produk\}/gi, p?.name || '').replace(/\{harga\}/gi, p ? tiers : '').replace(/\{([^{}]*\|[^{}]*)\}/g, (_, o) => o.split('|')[0]).replace(/Kak Kak/g, 'Kak') || '(pesan masih kosong)';
 }
 $('blastList').oninput = () => { blastDirty = true; updateBlastPreview(); };
 $('blastMessage').oninput = () => { blastDirty = true; updateBlastPreview(); };
+$('blastProduct').onchange = () => { blastDirty = true; updateBlastPreview(); };
 async function saveBlast(msgEl) {
-  await api('/api/blast', { list: $('blastList').value, message: $('blastMessage').value });
+  await api('/api/blast', { list: $('blastList').value, message: $('blastMessage').value, productId: $('blastProduct').value });
   blastDirty = false;
   return save(msgEl);
 }

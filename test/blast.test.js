@@ -77,3 +77,34 @@ test('jalur gratis: follow up lewat 24 jam tetap teks biasa', () => {
   assert.equal(free.template, null);
   assert.equal(free.text, 'promo');
 });
+
+test('blast produk: {produk} dan {harga} terisi, balasan penerima langsung ke produk itu', async () => {
+  const { productVars, blastLead } = await import('../src/engine/blast.js');
+  const { business } = await import('../src/config/business.js');
+  const { handleMessage, STAGE } = await import('../src/engine/flow.js');
+  const p = business.products[1];
+  const text = renderMessage('{Halo|Hai} {nama}, ada {produk}: {harga}', { name: 'Budi', ...productVars(p) }, () => 0);
+  assert.match(text, new RegExp(`^Halo Budi, ada ${p.name}: .*Rp`));
+
+  const store = createMemoryStore();
+  const lead = blastLead({ store, phone: '6281234567890', name: 'Budi', text, product: p, withPhoto: true, now: at(9) });
+  assert.equal(lead.blastProductId, p.id);
+  assert.equal(lead.source.type, 'blast');
+  assert.equal(nextToSend({ list: [{ phone: '6281234567890' }], log: emptyLog(), store, now: at(9) }).wait, 'selesai');
+
+  const out = handleMessage(lead, 'mau kak', at(10));
+  assert.equal(out.lead.productId, p.id);
+  assert.notEqual(out.lead.stage, STAGE.ASK_NAME);
+  assert.equal(out.lead.blastProductId, null);
+  assert.match(out.replies.map((r) => (typeof r === 'string' ? r : r.caption)).join('\n'), new RegExp(p.name));
+});
+
+test('blast produk: penerima yang menolak tidak dipaksa', async () => {
+  const { blastLead } = await import('../src/engine/blast.js');
+  const { business } = await import('../src/config/business.js');
+  const { handleMessage } = await import('../src/engine/flow.js');
+  const store = createMemoryStore();
+  const lead = blastLead({ store, phone: '6281234567891', name: '', text: 'x', product: business.products[0], now: at(9) });
+  const out = handleMessage(lead, 'tidak minat', at(10));
+  assert.equal(out.lead.productId, null);
+});

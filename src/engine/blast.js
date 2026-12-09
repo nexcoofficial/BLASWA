@@ -3,7 +3,8 @@
 // isi pesan bervariasi, dan nomor yang sudah dikirimi atau minta berhenti dilewati.
 // Tetap TIDAK ADA jaminan nomor aman: WhatsApp bisa memblokir kapan saja.
 
-import { STAGE } from './flow.js';
+import { STAGE, newLead, tierText } from './flow.js';
+import { formatRupiah } from '../config/business.js';
 
 export const BLAST_DEFAULTS = {
   perDay: 50,        // maksimal pesan blast per hari
@@ -37,9 +38,11 @@ export function parseList(text) {
   return out;
 }
 
-// Isi {nama}, lalu pilih acak satu dari {Halo|Hai|Permisi} supaya pesan tidak kembar.
-export function renderMessage(template, { name = '' } = {}, rand = Math.random) {
-  let s = String(template).replace(/\{nama\}/gi, name || 'Kak');
+// Isi {nama}, {produk}, {harga}, lalu pilih acak satu dari {Halo|Hai|Permisi}
+// supaya pesan tidak kembar.
+export function renderMessage(template, { name = '', produk = '', harga = '' } = {}, rand = Math.random) {
+  let s = String(template).replace(/\{nama\}/gi, name || 'Kak')
+    .replace(/\{produk\}/gi, produk).replace(/\{harga\}/gi, harga);
   s = s.replace(/\{([^{}]*\|[^{}]*)\}/g, (_, opts) => {
     const list = opts.split('|');
     return list[Math.floor(rand() * list.length)];
@@ -85,4 +88,22 @@ export function summary({ list, log, now = Date.now(), cfg = BLAST_DEFAULTS }) {
   const invalid = list.filter((c) => log.invalid?.[c.phone]).length;
   return `Blast: ${done}/${list.length} nomor terkirim, ${invalid} bukan nomor WA. Hari ini ${log.perDay[dayKey(now)] || 0}/${cfg.perDay}. `
     + `Jam kirim ${cfg.startHour}:00-${cfg.endHour}:00, jeda ${cfg.minDelaySec}-${cfg.maxDelaySec} detik.`;
+}
+
+// Nilai {produk} dan {harga} untuk produk yang dikirim lewat blast
+export function productVars(product) {
+  if (!product) return {};
+  return { produk: product.name, harga: tierText(product) || formatRupiah(product.price) };
+}
+
+// Setelah blast terkirim: catat penerima sebagai lead supaya muncul di Inbox,
+// dan ingat produk yang dikirim supaya balasannya langsung dilayani untuk produk itu.
+export function blastLead({ store, phone, name, text, product, withPhoto = false, now = Date.now() }) {
+  const lead = store.get(phone) || newLead(phone, now, null);
+  if (name && !lead.name) lead.name = name;
+  if (!lead.source) lead.source = { type: 'blast', name: product ? product.name : null };
+  lead.blastProductId = product ? product.id : null;
+  lead.lastOutboundAt = now;
+  lead.history.push({ from: 'bot', text: `[blast${withPhoto ? ' + foto' : ''}] ${text}`, at: now });
+  return store.save(lead);
 }

@@ -321,6 +321,16 @@ export function handleMessage(lead, text, now = Date.now()) {
     case STAGE.OPTOUT: {
       lead.stage = STAGE.ASK_NAME;
       if (lead.status === STATUS.BATAL) lead.status = STATUS.BARU;
+      // Balasan pertama dari penerima blast produk: langsung lanjut ke produk itu
+      // (kecuali pembeli menyebut produk lain atau menolak)
+      const blastP = isFirst && lead.blastProductId ? products().find((x) => x.id === lead.blastProductId) : null;
+      lead.blastProductId = null;
+      if (blastP && !intents.has('reject')) {
+        lead.status = STATUS.TERTARIK;
+        lead.stage = STAGE.OFFER;
+        out.replies.push(`Terima kasih sudah membalas, ${callName(lead)} 😊`);
+        return chooseProduct(lead, { ...d, productId: productId || blastP.id }, out, now);
+      }
       // Pesan pertama yang sudah menyebut produk / tanya harga: langsung dilayani
       if (isFirst && (productId || intents.has('price') || intents.has('buy') || intents.has('catalog'))) {
         lead.status = STATUS.TERTARIK;
