@@ -64,7 +64,7 @@ test('baileys: pesan teks, foto jadi bukti, LID dipetakan ke nomor', async () =>
     key: { remoteJid: '6281@s.whatsapp.net', id: 'D' },
     message: { extendedTextMessage: { text: 'Halo, saya mau tanya', contextInfo: { conversionSource: 'FB_Ads', externalAdReply: { title: 'Promo Tas', sourceId: '1202', sourceUrl: 'https://fb.me/x', sourceType: 'ad' } } } },
   });
-  assert.deepEqual(fromAd.ad, { title: 'Promo Tas', sourceId: '1202', sourceUrl: 'https://fb.me/x' });
+  assert.deepEqual(fromAd.ad, { title: 'Promo Tas', body: null, ctwaClid: null, sourceId: '1202', sourceUrl: 'https://fb.me/x' });
   assert.equal(await toIncoming({ key: { remoteJid: '123@g.us' }, message: { conversation: 'grup' } }), null);
 });
 

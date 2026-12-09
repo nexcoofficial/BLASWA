@@ -123,8 +123,9 @@ test('sumber pembeli: iklan CTWA dan link berkode, pesan belum dibaca dihitung',
   business.campaigns = [{ code: 'IG01', name: 'Story IG', text: 'Halo kak, mau info tas' }];
   try {
     const { bot, store } = setup();
-    await bot.onIncoming({ from: '628555', text: 'Halo', ad: { title: 'Promo Tas', sourceId: '99' } });
+    await bot.onIncoming({ from: '628555', text: 'Halo', ad: { title: 'Promo Tas', sourceId: '99', ctwaClid: 'abc' } });
     assert.equal(sourceLabel(store.get('628555').source), 'Iklan CTWA: Promo Tas');
+    assert.equal(store.get('628555').source.clid, 'abc');
     await bot.onIncoming({ from: '628666', text: 'Halo kak, mau info tas (kode: IG01)' });
     assert.deepEqual(store.get('628666').source, { type: 'link', code: 'IG01', name: 'Story IG' });
     await bot.onIncoming({ from: '628666', text: 'Rina', media: 'm1.jpg' });

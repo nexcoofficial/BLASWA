@@ -28,7 +28,13 @@ export function adInfo(message) {
     const ctx = v && typeof v === 'object' ? v.contextInfo : null;
     const ad = ctx?.externalAdReply;
     if (ad && (ad.sourceType === 'ad' || ctx.conversionSource || ad.ctwaClid || ad.sourceId)) {
-      return { title: ad.title || null, sourceId: ad.sourceId || null, sourceUrl: ad.sourceUrl || null };
+      return {
+        title: ad.title || null,
+        body: ad.body || null,
+        sourceId: ad.sourceId || null,
+        sourceUrl: ad.sourceUrl || null,
+        ctwaClid: ad.ctwaClid || null, // kode klik iklan dari Meta (kalau WhatsApp mengirimnya)
+      };
     }
   }
   return null;

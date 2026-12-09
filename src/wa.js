@@ -337,7 +337,7 @@ async function onMessage(msg, current) {
   if (selfChat) return; // catatan pribadi di chat diri sendiri, abaikan
 
   replyJid.set(msg.from, msg.jid);
-  console.log(`Pesan dari ${msg.from}: ${msg.text.slice(0, 60)}`);
+  console.log(`Pesan dari ${msg.from}: ${msg.text.slice(0, 60)}${msg.ad ? ' [dari iklan: ' + (msg.ad.title || msg.ad.sourceId || 'tanpa judul') + ']' : ''}`);
   await bot.onIncoming(msg);
 }
 

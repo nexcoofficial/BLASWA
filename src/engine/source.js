@@ -5,8 +5,10 @@ import { business } from '../config/business.js';
 
 // ad: info iklan dari pesan WhatsApp (externalAdReply), kalau ada
 export function detectSource({ text, ad } = {}, campaigns = business.campaigns || []) {
-  if (ad && (ad.title || ad.sourceId || ad.sourceUrl)) {
-    return { type: 'ctwa', title: ad.title || null, id: ad.sourceId || null, url: ad.sourceUrl || null };
+  if (ad && (ad.title || ad.sourceId || ad.sourceUrl || ad.ctwaClid)) {
+    const src = { type: 'ctwa', title: ad.title || null, id: ad.sourceId || null, url: ad.sourceUrl || null };
+    if (ad.ctwaClid) src.clid = ad.ctwaClid;
+    return src;
   }
   const upper = ` ${String(text || '').toUpperCase().replace(/[^A-Z0-9-]+/g, ' ')} `;
   const c = campaigns.find((x) => upper.includes(` ${x.code} `));
