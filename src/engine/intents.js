@@ -72,7 +72,9 @@ export function detectIntents(text) {
   if (hasAny(norm, LIST.cod)) out.add('cod');
   if (hasAny(norm, LIST.ongkir)) out.add('ongkir');
 
-  if (hasAny(norm, LIST.catalog)) out.add('catalog');
+  // "tanya produk ini" menunjuk satu produk dari iklan, bukan minta katalog
+  const normCat = norm.replace(/\bprodu[ck]\s*(ini|itu|tersebut|nya|yg ini)\b/g, ' ');
+  if (hasAny(normCat, LIST.catalog)) out.add('catalog');
 
   const productId = pickProduct(norm);
   if (productId) out.add('choose');
