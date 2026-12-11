@@ -316,3 +316,26 @@ test('foto per warna: varian tanpa foto sendiri memakai foto warna yang sama', (
     assert.equal(last.replies.find((x) => typeof x === 'object')?.image, 'hitam.jpg');
   });
 });
+
+test('pesan dari iklan "tanya produk ini" tidak membanjiri katalog', () => {
+  assert.equal(detectIntents('Halo kak, mau tanya produk ini (kode: TES 1)').intents.has('catalog'), false);
+  assert.equal(detectIntents('minta katalog dong').intents.has('catalog'), true);
+});
+
+test('produk banyak: katalog ringkas tanpa foto, foto dikirim setelah dipilih', () => {
+  const saved = business.products;
+  business.products = Array.from({ length: 5 }, (_, i) => ({
+    id: String(i + 1), name: `Produk ${i + 1}`, price: 100000 + i, cost: null, tiers: [], image: `p${i + 1}.jpg`,
+    stock: null, source: null, desc: 'Bahan adem\nRI AKL 123\nbaris 3', variants: [], keywords: [],
+  }));
+  try {
+    const lead = newLead('628222');
+    const r = handleMessage(lead, 'daftar produk dong');
+    assert.ok(r.replies.every((x) => typeof x === 'string'));
+    assert.match(r.replies.join('\n'), /1\. \*Produk 1\* - Rp100\.000/);
+    const r2 = handleMessage(lead, '2');
+    assert.ok(r2.replies.some((x) => typeof x === 'object' && x.image === 'p2.jpg'));
+  } finally {
+    business.products = saved;
+  }
+});

@@ -49,8 +49,9 @@ export const ACTIVE_STAGES = new Set([
 
 // Setelah sekian pesan berturut-turut yang tidak dimengerti, bot oper ke admin
 const MAX_CONFUSED = 2;
-// Katalog dikirim per foto kalau jumlah produk sebanyak ini atau kurang
-const MAX_PHOTO_PRODUCTS = 6;
+// Katalog dikirim per foto kalau jumlah produk sebanyak ini atau kurang; kalau lebih
+// banyak, dikirim daftar ringkas (nama + harga) supaya chat tidak banjir
+const MAX_PHOTO_PRODUCTS = 3;
 
 export function newLead(phone, now = Date.now(), profileName = null) {
   return {
@@ -237,12 +238,27 @@ function productLine(p, i) {
   return `${i + 1}. *${p.name}*${tiers ? '' : price}${habis}${tiers ? price : ''}${p.desc ? `\n   ${p.desc}` : ''}${vars}`;
 }
 
-// Keterangan foto bergaya kartu produk: nama, harga, pilihan, dan cara memesan
+// Potong teks panjang di batas kata
+function clip(text, max) {
+  const t = String(text || '').trim();
+  return t.length > max ? t.slice(0, max - 1).replace(/\s\S*$/, '') + '…' : t;
+}
+
+// Daftar ringkas: "1. Nama - mulai Rp159.000"
+function compactLine(p, i) {
+  const habis = soldOut(p) ? ' (stok habis)' : '';
+  const tiers = sortedTiers(p);
+  const price = tiers.length ? `mulai ${formatRupiah(priceFor(p, null, tiers[0].qty))}` : formatRupiah(p.price);
+  return `${i + 1}. *${p.name}* - ${price}${habis}`;
+}
+
+// Keterangan foto bergaya kartu produk: nama, harga, pilihan, dan cara memesan.
+// Dibuat pendek: maksimal 2 baris keterangan dan 1 baris pilihan.
 function cardCaption(p, i) {
   const tiers = tierText(p);
   const lines = [`*${p.name}*`, tiers || formatRupiah(p.price)];
-  if (p.desc) lines.push(p.desc);
-  if ((p.variants || []).length) lines.push(`Pilihan: ${variantGroups(p.variants).map((g) => g.join(', ')).join(' · ')}`);
+  if (p.desc) lines.push(clip(p.desc.split('\n').slice(0, 2).join('\n'), 200));
+  if ((p.variants || []).length) lines.push(`Pilihan: ${clip(variantGroups(p.variants).map((g) => g.join(', ')).join(' · '), 90)}`);
   if (soldOut(p)) lines.push('(stok habis)');
   else lines.push(`🛒 Mau pesan? Balas *${i + 1}*`);
   return lines.join('\n');
@@ -257,12 +273,14 @@ export function catalogReplies(lead) {
   const textLines = [];
   list.forEach((p, i) => {
     if (usePhotos && p.image) out.push({ image: p.image, caption: cardCaption(p, i) });
-    else textLines.push(productLine(p, i));
+    else textLines.push(usePhotos ? productLine(p, i) : compactLine(p, i));
   });
   const head = out.length ? '' : `${callName(lead)}, ini produk kami:\n`;
   out.push(
     `${head}${textLines.join('\n')}${textLines.length ? '\n\n' : ''}` +
-    'Balas *angka* produk yang Kakak mau (misal: 1), atau sebut namanya ya 😊',
+    (usePhotos
+      ? 'Balas *angka* produk yang Kakak mau (misal: 1), atau sebut namanya ya 😊'
+      : 'Kakak tertarik yang mana? Balas *angka*-nya (misal: 1), nanti saya kirim foto dan detailnya 😊'),
   );
   return out;
 }
@@ -836,12 +854,17 @@ function chooseProduct(lead, d, out, now) {
     out.replies.push(`Maaf ${callName(lead)}, ${p?.name || 'produk itu'} sedang habis 🙏 Silakan pilih produk lain ya.`);
     return finish(out, now);
   }
-  if (lead.productId !== p.id) {
+  const isNew = lead.productId !== p.id;
+  if (isNew) {
     lead.variant = null;
     lead.variantPart = null;
     lead.quantity = null;
   }
   lead.productId = p.id;
+  // Katalog ringkas (produk banyak) tidak memuat foto: kirim kartu produk yang dipilih
+  if (isNew && p.image && products().length > MAX_PHOTO_PRODUCTS) {
+    out.replies.push({ image: p.image, caption: cardCaption(p, products().indexOf(p)) });
+  }
   const v = pickVariant(d.norm.replace(/^(?:no|nomor|nmr|produk|paket|pilih|yang)?\s*\d{1,2}$/, ''), availableVariants(p));
   if (v) {
     lead.variant = v;
